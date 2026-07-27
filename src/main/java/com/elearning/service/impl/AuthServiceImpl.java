@@ -4,12 +4,14 @@ import com.elearning.dto.request.LoginRequest;
 import com.elearning.dto.request.RegisterRequest;
 import com.elearning.dto.response.*;
 import com.elearning.entity.User;
+import com.elearning.exception.AccountBlockedException;
 import com.elearning.repository.UserRepository;
 import com.elearning.security.jwt.JwtUtils;
 import com.elearning.service.AuthService;
 import com.elearning.service.EmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -30,6 +32,9 @@ public class AuthServiceImpl implements AuthService {
     private final AuthenticationManager authenticationManager;
     private final EmailService emailService;
 
+    @Value("${app.admin.email}")
+    private String adminEmail;
+
     @Override
     @Transactional
     public ApiResponse<String> register(RegisterRequest request) {
@@ -37,7 +42,6 @@ public class AuthServiceImpl implements AuthService {
             return ApiResponse.error("Email déjà utilisé");
         }
 
-        String token = UUID.randomUUID().toString();
         User user = User.builder()
             .firstName(request.getFirstName())
             .lastName(request.getLastName())
@@ -46,23 +50,36 @@ public class AuthServiceImpl implements AuthService {
             .role(request.getRole())
             .specialization(request.getSpecialization())
             .enabled(false)
-            .verificationToken(token)
-            .verificationTokenExpiry(LocalDateTime.now().plusHours(24))
+            .registrationStatus("PAYMENT_SUBMITTED")
+            .paymentMethod(request.getPaymentMethod())
+            .paymentPhone(request.getPaymentPhone())
+            .paymentReference(request.getPaymentReference())
+            .paymentSubmittedAt(LocalDateTime.now())
             .build();
 
         userRepository.save(user);
-        emailService.sendVerificationEmail(user.getEmail(), user.getFirstName(), token);
+        emailService.sendPaymentReceivedToAdmin(adminEmail, user);
 
-        return ApiResponse.success("Compte créé. Vérifiez votre email.", null);
+        return ApiResponse.success("Demande soumise. L'administrateur validera votre compte sous 24h.", null);
     }
 
     @Override
+    @Transactional
     public AuthResponse login(LoginRequest request) {
         Authentication auth = authenticationManager.authenticate(
             new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
 
         User user = userRepository.findByEmail(request.getEmail())
             .orElseThrow(() -> new RuntimeException("Utilisateur non trouvé"));
+
+        if (user.getBlockedUntil() != null) {
+            if (user.getBlockedUntil().isAfter(LocalDateTime.now())) {
+                throw new AccountBlockedException(user.getBlockedUntil());
+            }
+            // Le blocage a expiré : on nettoie le champ
+            user.setBlockedUntil(null);
+            userRepository.save(user);
+        }
 
         String accessToken = jwtUtils.generateAccessToken(user.getEmail());
         String refreshToken = jwtUtils.generateRefreshToken(user.getEmail());
@@ -87,12 +104,12 @@ public class AuthServiceImpl implements AuthService {
             return ApiResponse.error("Token expiré");
         }
 
-        user.setEnabled(true);
         user.setVerificationToken(null);
         user.setVerificationTokenExpiry(null);
+        user.setRegistrationStatus("PAYMENT_PENDING");
         userRepository.save(user);
 
-        return ApiResponse.success("Email vérifié avec succès. Vous pouvez vous connecter.", null);
+        return ApiResponse.success("Email vérifié. Veuillez procéder au paiement.", null);
     }
 
     @Override

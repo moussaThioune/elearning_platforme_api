@@ -13,8 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Idempotent seeder for the "Comptabilité & Gestion" and "Sage-Femme d'État" formations:
- * adds dedicated teachers, at least 3 courses per formation, lesson content, and enrolls demo students.
+ * Idempotent seeder for the "Comptabilité & Gestion", "Sage-Femme d'État", "Marketing Digital"
+ * and "Développement Personnel" formations: adds dedicated teachers, at least 3 courses per
+ * formation, lesson content, and enrolls demo students.
  * Runs on every startup but only creates/updates data as needed (find-or-create, then sync content).
  */
 @Component
@@ -30,7 +31,7 @@ public class FormationDataSeeder implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        log.info("Checking formation demo data (Comptabilité & Gestion / Sage-Femme d'État)...");
+        log.info("Checking formation demo data (Comptabilité & Gestion / Sage-Femme d'État / Marketing Digital / Développement Personnel)...");
 
         User comptaTeacher = ensureUser("Fatou", "Ndiaye", "comptabilite.teacher@elearning.com", "Teacher@2024",
             Role.ROLE_TEACHER, "Expert-comptable et formatrice en comptabilité et gestion d'entreprise");
@@ -82,7 +83,55 @@ public class FormationDataSeeder implements ApplicationRunner {
         enrollInCategory(sageFemmeStudents, "sage-femme");
         removeEnrollmentsInCategory(sageFemmeStudents, "comptabilite");
 
-        log.info("Formation demo data ready: Comptabilité & Gestion / Sage-Femme d'État (password: *@2024)");
+        User marketingTeacher = ensureUser("Mariétou", "Diagne", "marketing.teacher@elearning.com", "Teacher@2024",
+            Role.ROLE_TEACHER, "Consultante en marketing digital et stratégie de communication, spécialisée en growth marketing et réseaux sociaux");
+
+        User devPersoTeacher = ensureUser("Ibrahima", "Sow", "devperso.teacher@elearning.com", "Teacher@2024",
+            Role.ROLE_TEACHER, "Coach certifié en développement personnel et leadership, formateur en gestion du temps et intelligence émotionnelle");
+
+        // Marketing Digital - au moins 3 cours
+        ensureCourse("Fondamentaux du Marketing Digital",
+            "Découvrez les bases du marketing digital : écosystème digital, tunnel de conversion, persona d'acheteur et stratégie de contenu.",
+            "marketing-digital", "BEGINNER", marketingTeacher, marketingCours1Lessons());
+
+        ensureCourse("SEO et Growth Marketing",
+            "Maîtrisez le référencement naturel (SEO) et les leviers du growth marketing pour générer du trafic qualifié durablement.",
+            "marketing-digital", "INTERMEDIATE", marketingTeacher, marketingCours2Lessons());
+
+        ensureCourse("Réseaux Sociaux et Publicité en Ligne",
+            "Apprenez à construire une présence efficace sur les réseaux sociaux et à piloter des campagnes publicitaires rentables (Facebook, Instagram, TikTok).",
+            "marketing-digital", "INTERMEDIATE", marketingTeacher, marketingCours3Lessons());
+
+        // Développement Personnel - au moins 3 cours
+        ensureCourse("Les Fondations du Développement Personnel",
+            "Posez les bases de votre développement personnel : état d'esprit de croissance, roue de la vie, valeurs et objectifs SMART.",
+            "developpement-personnel", "BEGINNER", devPersoTeacher, devPersoCours1Lessons());
+
+        ensureCourse("Gestion du Temps et Productivité",
+            "Apprenez à prioriser, vous concentrer et organiser votre semaine grâce à la matrice d'Eisenhower, la technique Pomodoro et la méthode GTD.",
+            "developpement-personnel", "INTERMEDIATE", devPersoTeacher, devPersoCours2Lessons());
+
+        ensureCourse("Confiance en Soi et Intelligence Émotionnelle",
+            "Développez votre confiance en soi et votre intelligence émotionnelle grâce à la communication assertive et la méthode DESC.",
+            "developpement-personnel", "INTERMEDIATE", devPersoTeacher, devPersoCours3Lessons());
+
+        // Étudiants - formation Marketing Digital
+        List<User> marketingStudents = List.of(
+            ensureUser("Adama", "Faye", "marketing.etudiant1@elearning.com", "Student@2024", Role.ROLE_STUDENT, "Étudiant en Marketing Digital"),
+            ensureUser("Bineta", "Diallo", "marketing.etudiant2@elearning.com", "Student@2024", Role.ROLE_STUDENT, "Étudiante en Marketing Digital"),
+            ensureUser("Modou", "Seck", "marketing.etudiant3@elearning.com", "Student@2024", Role.ROLE_STUDENT, "Étudiant en Marketing Digital")
+        );
+        enrollInCategory(marketingStudents, "marketing-digital");
+
+        // Étudiants - formation Développement Personnel
+        List<User> devPersoStudents = List.of(
+            ensureUser("Astou", "Gaye", "devperso.etudiant1@elearning.com", "Student@2024", Role.ROLE_STUDENT, "Étudiante en Développement Personnel"),
+            ensureUser("Pape", "Diagne", "devperso.etudiant2@elearning.com", "Student@2024", Role.ROLE_STUDENT, "Étudiant en Développement Personnel"),
+            ensureUser("Coumba", "Ndoye", "devperso.etudiant3@elearning.com", "Student@2024", Role.ROLE_STUDENT, "Étudiante en Développement Personnel")
+        );
+        enrollInCategory(devPersoStudents, "developpement-personnel");
+
+        log.info("Formation demo data ready: Comptabilité & Gestion / Sage-Femme d'État / Marketing Digital / Développement Personnel (password: *@2024)");
     }
 
     private User ensureUser(String firstName, String lastName, String email, String rawPassword, Role role, String bio) {
@@ -90,7 +139,7 @@ public class FormationDataSeeder implements ApplicationRunner {
             User.builder()
                 .firstName(firstName).lastName(lastName).email(email)
                 .password(passwordEncoder.encode(rawPassword))
-                .role(role).enabled(true).bio(bio).build()
+                .role(role).enabled(true).registrationStatus("APPROVED").bio(bio).build()
         ));
     }
 
@@ -1329,6 +1378,1118 @@ public class FormationDataSeeder implements ApplicationRunner {
                 - Citer les principales vaccinations prévues à la naissance et lors des premières consultations
 
                 Conseil : la leçon "Surveillance du post-partum et complications" aborde l'hémorragie du post-partum, une urgence obstétricale majeure à bien maîtriser.
+
+                Bon courage !
+                """)
+        );
+    }
+
+    // ===================== Marketing Digital =====================
+
+    private List<LessonSpec> marketingCours1Lessons() {
+        return List.of(
+            new LessonSpec("Le marketing digital : définitions, enjeux et écosystème", Lesson.LessonType.VIDEO, 25, """
+                Le marketing digital regroupe l'ensemble des techniques marketing mises en œuvre sur les canaux numériques (site web, moteurs de recherche, réseaux sociaux, email, applications mobiles) pour attirer, convertir et fidéliser des clients. Contrairement au marketing traditionnel (affichage, presse, radio), il présente trois avantages majeurs : la mesurabilité (chaque action peut être suivie précisément), le ciblage (on touche une audience précise selon l'âge, la localisation, les centres d'intérêt) et l'accessibilité budgétaire (on peut démarrer une campagne avec un budget modeste et l'ajuster en temps réel).
+
+                Pourquoi le marketing digital est incontournable aujourd'hui :
+                - La forte croissance du taux de pénétration mobile et internet en Afrique de l'Ouest
+                - L'essor du commerce en ligne et du paiement mobile (Orange Money, Wave, Mobile Money) qui facilite l'achat en ligne
+                - Le temps croissant passé par les consommateurs sur les réseaux sociaux (Facebook, WhatsApp, Instagram, TikTok)
+                - La possibilité pour une petite entreprise de toucher une audience nationale, voire internationale, sans les coûts d'une campagne média classique
+
+                L'écosystème du marketing digital repose sur plusieurs briques complémentaires :
+                - Le site web ou la boutique en ligne : la vitrine centrale de l'entreprise
+                - Le référencement naturel (SEO) : être visible gratuitement dans les résultats de recherche
+                - La publicité en ligne (SEA, Social Ads) : acheter de la visibilité immédiate
+                - Les réseaux sociaux : construire une communauté et une relation de proximité avec les clients
+                - L'emailing et les messageries (WhatsApp Business) : fidéliser et relancer les clients
+                - L'analyse de données (web analytics) : mesurer et améliorer en continu les performances
+
+                Dans ce premier cours, nous allons poser les bases théoriques (tunnel de conversion, persona, stratégie de contenu) avant d'aborder, dans les cours suivants, le SEO, le growth marketing et la publicité sur les réseaux sociaux.
+                """),
+            new LessonSpec("Le tunnel de conversion et les canaux d'acquisition digitale", Lesson.LessonType.PDF, 28, """
+                Pour construire une stratégie marketing efficace, il faut comprendre le parcours que suit un client, de la découverte de la marque jusqu'à l'achat, puis la fidélisation. Ce parcours est modélisé par le tunnel de conversion (ou entonnoir marketing).
+
+                LES ÉTAPES DU TUNNEL DE CONVERSION
+                - Notoriété (Awareness) : le prospect découvre l'existence de la marque ou du produit
+                - Considération (Consideration) : il compare les offres, recherche des avis, s'informe
+                - Conversion (Conversion) : il passe à l'achat ou réalise l'action souhaitée (inscription, demande de devis)
+                - Fidélisation (Retention) : il devient client récurrent
+                - Recommandation (Referral) : il recommande la marque à son entourage
+
+                Ce modèle est aussi résumé par le cadre AARRR (utilisé en growth marketing) : Acquisition, Activation, Rétention, Recommandation (Referral), Revenu.
+
+                LES CANAUX D'ACQUISITION DIGITALE
+                On classe généralement les canaux en trois catégories :
+                1. Owned media (médias possédés) : le site web, le blog, la page Facebook, la liste d'emails - des canaux que l'entreprise contrôle entièrement
+                2. Earned media (médias gagnés) : le bouche-à-oreille digital, les partages, les avis clients, les mentions presse - une visibilité obtenue sans paiement direct
+                3. Paid media (médias payants) : la publicité sur Google (SEA), sur les réseaux sociaux (Social Ads), le display, les partenariats sponsorisés
+
+                PRINCIPAUX CANAUX ET LEUR RÔLE DANS LE TUNNEL
+                - SEO (référencement naturel) : excellent pour la notoriété et la considération, sur le long terme
+                - SEA (Google Ads) : efficace pour capter une demande déjà existante (recherche active)
+                - Réseaux sociaux organiques : notoriété et fidélisation, construction de communauté
+                - Publicité sociale (Facebook/Instagram Ads) : notoriété ciblée et conversion
+                - Email marketing : fidélisation et relance, coût très faible par contact
+                - Affiliation et partenariats : acquisition à la performance
+
+                Une stratégie digitale performante ne repose jamais sur un seul canal : elle combine plusieurs leviers adaptés à chaque étape du tunnel, avec des objectifs et des indicateurs de succès (KPI) spécifiques à chaque étape.
+                """),
+            new LessonSpec("Construire un persona d'acheteur et une stratégie de contenu", Lesson.LessonType.VIDEO, 30, """
+                Avant de produire le moindre contenu ou de lancer la moindre campagne, il est indispensable de savoir précisément à qui l'on s'adresse. C'est le rôle du persona d'acheteur (buyer persona) : un profil semi-fictif représentant le client idéal, construit à partir de données réelles et d'hypothèses réalistes.
+
+                LES ÉLÉMENTS D'UN PERSONA COMPLET
+                - Informations démographiques : âge, sexe, situation familiale, localisation, niveau de revenu
+                - Contexte professionnel : métier, secteur d'activité, niveau de responsabilité
+                - Objectifs et motivations : que cherche-t-il à accomplir ?
+                - Freins et objections : qu'est-ce qui l'empêche d'acheter ou de s'engager ?
+                - Comportements digitaux : quels réseaux sociaux utilise-t-il ? À quel moment de la journée est-il actif en ligne ? Quels types de contenus consulte-t-il ?
+
+                Exemple de persona : "Fatou, 32 ans, gère une boutique de vêtements dans le marché Sandaga à Dakar. Elle possède un smartphone Android, utilise WhatsApp et Facebook plusieurs fois par jour, cherche à développer sa clientèle en ligne mais manque de temps et de compétences techniques. Elle est sensible aux témoignages d'autres commerçantes ayant réussi leur transition digitale."
+
+                DE LA CONNAISSANCE DU PERSONA À LA STRATÉGIE DE CONTENU
+                Une fois le ou les personas définis, on peut construire une stratégie de contenu alignée sur chaque étape du tunnel de conversion :
+                - Étape notoriété : articles de blog, vidéos courtes, publications éducatives répondant à une question fréquente du persona
+                - Étape considération : études de cas, comparatifs, témoignages clients, webinaires
+                - Étape conversion : pages de vente, démonstrations produit, offres limitées dans le temps
+                - Étape fidélisation : newsletters, contenus exclusifs, programme de fidélité
+
+                MÉTHODE EN 4 ÉTAPES POUR BÂTIR UNE STRATÉGIE DE CONTENU
+                1. Définir les objectifs (notoriété, génération de leads, ventes) et les KPI associés
+                2. Identifier les sujets et formats pertinents pour chaque persona et chaque étape du tunnel
+                3. Établir un calendrier de publication réaliste et régulier
+                4. Mesurer les performances (vues, engagement, conversions) et ajuster le contenu en continu
+
+                Un contenu pertinent, publié régulièrement et adapté au bon persona, est le socle de toute stratégie digitale durable.
+                """),
+            new LessonSpec("Étude de cas : la transformation digitale d'une PME agroalimentaire dakaroise", Lesson.LessonType.PDF, 30, """
+                ÉTUDE DE CAS : SAVEURS DU TERROIR, PME AGROALIMENTAIRE À DAKAR
+
+                Saveurs du Terroir est une PME sénégalaise qui transforme et commercialise des produits locaux (jus de bissap, confitures de mangue, céréales locales). Jusqu'en 2023, l'entreprise vendait exclusivement via des points de vente physiques et le bouche-à-oreille. Confrontée à une concurrence croissante, elle décide d'engager sa transformation digitale.
+
+                SITUATION DE DÉPART (AVANT)
+                - Aucun site web, présence Facebook peu active (200 abonnés, 1 publication par mois)
+                - Notoriété limitée à Dakar et sa banlieue
+                - Chiffre d'affaires mensuel moyen : 3 500 000 FCFA
+                - Aucune donnée client centralisée
+
+                OBJECTIFS FIXÉS (méthode SMART)
+                - Spécifique : augmenter les ventes en ligne
+                - Mesurable : +30 % de chiffre d'affaires en 6 mois
+                - Atteignable : avec un budget marketing de 400 000 FCFA/mois
+                - Réaliste : en s'appuyant sur les canaux déjà utilisés par la clientèle cible
+                - Temporellement défini : sur un semestre, avec bilan trimestriel
+
+                ACTIONS MISES EN PLACE
+                1. Création d'un site vitrine avec catalogue de produits et bouton de commande via WhatsApp
+                2. Refonte de la page Facebook : publication de recettes, coulisses de production, témoignages clients (3 publications/semaine)
+                3. Lancement de campagnes Facebook/Instagram Ads ciblant les femmes de 25-45 ans à Dakar et Thiès, intéressées par l'alimentation locale et bio
+                4. Mise en place d'une liste WhatsApp Business pour les clients fidèles, avec offres exclusives mensuelles
+
+                RÉSULTATS APRÈS 6 MOIS
+                - Abonnés Facebook : de 200 à 4 800
+                - Trafic mensuel sur le site : 6 200 visites
+                - Chiffre d'affaires mensuel : 4 900 000 FCFA (+40 %)
+                - Coût d'acquisition moyen par nouveau client : 2 100 FCFA
+
+                LEÇONS À RETENIR
+                - La régularité des publications est plus déterminante que leur quantité isolée
+                - Le ciblage précis (âge, localisation, centres d'intérêt) réduit fortement le gaspillage publicitaire
+                - L'intégration d'un canal de commande simple (WhatsApp) lève une barrière importante à l'achat en ligne
+                - Mesurer et ajuster chaque mois permet de réallouer le budget vers les canaux les plus performants
+
+                Ce cas illustre comment une stratégie digitale progressive, avec des objectifs clairs et un budget modeste mais bien ciblé, peut transformer durablement les ventes d'une PME.
+                """),
+            new LessonSpec("Pratique : calculer le CPC, le CPM et le ROI d'une campagne publicitaire (exercice Excel)", Lesson.LessonType.EXCEL_EXERCISE, 22, """
+                Mettez en pratique le calcul des indicateurs clés d'une campagne publicitaire digitale : le CPC (coût par clic), le CPM (coût pour mille impressions) et le ROI (retour sur investissement).
+
+                Un tableau "Performance des campagnes publicitaires" est déjà prêt avec les colonnes Canal, Impressions, Clics, Coût (FCFA), CPC, CPM, Conversions, Revenu (FCFA) et ROI, ainsi qu'une ligne TOTAUX (ligne 5) qui additionne automatiquement les colonnes Impressions, Clics, Coût, Conversions et Revenu grâce à la formule =SOMME(...).
+
+                Les données brutes de 3 campagnes (Google Ads Search, Facebook Ads, Instagram Ads) sont déjà saisies dans les colonnes Impressions, Clics, Coût, Conversions et Revenu (lignes 2 à 4).
+
+                Votre mission :
+                1. Dans la colonne CPC (colonne E), calculez le coût par clic de chaque campagne avec la formule : Coût / Clics
+                2. Dans la colonne CPM (colonne F), calculez le coût pour mille impressions avec la formule : (Coût / Impressions) × 1000
+                3. Dans la colonne ROI (colonne I), calculez le retour sur investissement avec la formule : (Revenu - Coût) / Coût
+                4. Complétez la ligne TOTAUX pour le CPC, le CPM et le ROI global de l'ensemble des campagnes (mêmes formules appliquées aux totaux)
+                5. Identifiez, dans une note personnelle, quelle campagne a le meilleur ROI et laquelle mérite d'être réduite ou arrêtée
+
+                Rappel des formules :
+                - CPC = Coût total / Nombre de clics
+                - CPM = (Coût total / Nombre d'impressions) × 1000
+                - ROI = (Revenu généré - Coût investi) / Coût investi
+
+                Une fois toutes les formules saisies, vérifiez que la ligne TOTAUX affiche des valeurs cohérentes avec la moyenne pondérée des 3 campagnes. Cliquez ensuite sur "Marquer comme terminé".
+                """, """
+                {"cells":{
+                  "A1":{"raw":"Canal","bold":true},
+                  "B1":{"raw":"Impressions","bold":true},
+                  "C1":{"raw":"Clics","bold":true},
+                  "D1":{"raw":"Coût (FCFA)","bold":true},
+                  "E1":{"raw":"CPC","bold":true},
+                  "F1":{"raw":"CPM","bold":true},
+                  "G1":{"raw":"Conversions","bold":true},
+                  "H1":{"raw":"Revenu (FCFA)","bold":true},
+                  "I1":{"raw":"ROI","bold":true},
+                  "A2":{"raw":"Google Ads Search"},
+                  "B2":{"raw":"150000"},
+                  "C2":{"raw":"4500"},
+                  "D2":{"raw":"675000","format":"currency"},
+                  "G2":{"raw":"90"},
+                  "H2":{"raw":"2250000","format":"currency"},
+                  "A3":{"raw":"Facebook Ads"},
+                  "B3":{"raw":"300000"},
+                  "C3":{"raw":"6000"},
+                  "D3":{"raw":"480000","format":"currency"},
+                  "G3":{"raw":"60"},
+                  "H3":{"raw":"1200000","format":"currency"},
+                  "A4":{"raw":"Instagram Ads"},
+                  "B4":{"raw":"250000"},
+                  "C4":{"raw":"3750"},
+                  "D4":{"raw":"337500","format":"currency"},
+                  "G4":{"raw":"45"},
+                  "H4":{"raw":"900000","format":"currency"},
+                  "A5":{"raw":"TOTAUX","bold":true},
+                  "B5":{"raw":"=SOMME(B2:B4)","bold":true},
+                  "C5":{"raw":"=SOMME(C2:C4)","bold":true},
+                  "D5":{"raw":"=SOMME(D2:D4)","bold":true,"format":"currency"},
+                  "G5":{"raw":"=SOMME(G2:G4)","bold":true},
+                  "H5":{"raw":"=SOMME(H2:H4)","bold":true,"format":"currency"}
+                }}
+                """),
+            new LessonSpec("Quiz : Les fondamentaux du marketing digital", Lesson.LessonType.QUIZ, 15, """
+                Ce quiz vous permet de vérifier votre compréhension des notions essentielles abordées dans ce module :
+
+                - La définition du marketing digital et les avantages qu'il offre par rapport au marketing traditionnel (mesurabilité, ciblage, budget flexible)
+                - Les composantes de l'écosystème digital : site web, SEO, SEA, réseaux sociaux, email marketing
+                - Les étapes du tunnel de conversion (notoriété, considération, conversion, fidélisation, recommandation) et le cadre AARRR
+                - La distinction entre owned media, earned media et paid media
+                - La construction d'un persona d'acheteur et son utilisation pour bâtir une stratégie de contenu adaptée à chaque étape du tunnel
+                - Les facteurs clés de succès d'une transformation digitale de PME (objectifs SMART, ciblage précis, régularité, mesure des résultats)
+
+                Avant de répondre, relisez si besoin les leçons précédentes : "Le marketing digital : définitions, enjeux et écosystème", "Le tunnel de conversion et les canaux d'acquisition digitale", "Construire un persona d'acheteur et une stratégie de contenu" et "Étude de cas : la transformation digitale d'une PME agroalimentaire dakaroise".
+
+                Conseil : pour chaque question, demandez-vous d'abord à quelle étape du tunnel de conversion se rapporte la situation décrite, puis identifiez le canal ou l'indicateur le plus adapté.
+
+                Bonne chance !
+                """)
+        );
+    }
+
+    private List<LessonSpec> marketingCours2Lessons() {
+        return List.of(
+            new LessonSpec("Comment fonctionnent les moteurs de recherche : crawl, index, classement", Lesson.LessonType.VIDEO, 25, """
+                Le référencement naturel (SEO - Search Engine Optimization) consiste à améliorer la visibilité d'un site web dans les résultats gratuits (organiques) des moteurs de recherche comme Google. Pour bien optimiser un site, il faut d'abord comprendre comment un moteur de recherche fonctionne.
+
+                LES 3 GRANDES ÉTAPES DU FONCTIONNEMENT D'UN MOTEUR DE RECHERCHE
+
+                1. LE CRAWL (exploration)
+                Google utilise des robots (appelés « crawlers » ou « Googlebot ») qui parcourent en permanence le web en suivant les liens d'une page à l'autre, afin de découvrir de nouvelles pages et de détecter les mises à jour de contenu.
+
+                2. L'INDEXATION
+                Une fois une page explorée, Google analyse son contenu (texte, images, structure) et l'ajoute à son index - une immense base de données regroupant des milliards de pages web. Une page qui n'est pas indexée ne peut jamais apparaître dans les résultats de recherche.
+
+                3. LE CLASSEMENT (ranking)
+                Lorsqu'un internaute effectue une recherche, l'algorithme de Google sélectionne, parmi les pages indexées, celles qui répondent le mieux à la requête, puis les classe selon plus de 200 critères (facteurs de classement).
+
+                LES GRANDES FAMILLES DE FACTEURS DE CLASSEMENT
+                - La pertinence du contenu par rapport à la requête de l'internaute (mots-clés, intention de recherche)
+                - La qualité technique du site (vitesse de chargement, compatibilité mobile, sécurité HTTPS)
+                - L'autorité du site (nombre et qualité des liens externes pointant vers le site - les « backlinks »)
+                - L'expérience utilisateur (taux de rebond, temps passé sur la page, facilité de navigation)
+
+                POURQUOI LE SEO EST UN INVESTISSEMENT DE LONG TERME
+                Contrairement à la publicité payante (SEA), dont l'effet s'arrête dès que le budget s'épuise, le SEO construit une visibilité durable : une page bien positionnée continue de générer du trafic gratuit pendant des mois, voire des années, sans coût additionnel par clic. C'est pourquoi le SEO est considéré comme un pilier essentiel du growth marketing, cette approche qui vise une croissance rapide et durable en combinant acquisition, activation et rétention.
+
+                Dans les prochaines leçons, nous verrons en détail les trois piliers techniques du SEO, puis la méthode de recherche de mots-clés et d'optimisation on-page.
+                """),
+            new LessonSpec("Les 3 piliers du SEO : technique, contenu et netlinking", Lesson.LessonType.PDF, 30, """
+                Une stratégie SEO complète repose sur trois piliers indissociables. Négliger l'un d'eux limite fortement les résultats, même si les deux autres sont bien maîtrisés.
+
+                PILIER 1 : LE SEO TECHNIQUE
+                Il s'agit de s'assurer que le site est facilement explorable et compréhensible par les moteurs de recherche, et agréable à utiliser pour les visiteurs.
+                - Vitesse de chargement des pages (idéalement moins de 3 secondes)
+                - Compatibilité mobile (« mobile-first » : Google indexe en priorité la version mobile du site)
+                - Certificat de sécurité HTTPS
+                - Structure claire des URL et du maillage interne (liens entre les pages du site)
+                - Fichier sitemap.xml et fichier robots.txt correctement configurés
+                - Absence d'erreurs 404 et de liens cassés
+
+                PILIER 2 : LE CONTENU
+                Le contenu est ce qui répond réellement au besoin de l'internaute. Un contenu de qualité doit :
+                - Répondre précisément à l'intention de recherche (informationnelle, transactionnelle, navigationnelle)
+                - Être structuré avec des titres hiérarchisés (balises H1, H2, H3)
+                - Contenir les mots-clés pertinents de façon naturelle, sans « bourrage de mots-clés »
+                - Être régulièrement mis à jour et enrichi
+                - Apporter une valeur ajoutée réelle (exemples concrets, données chiffrées, réponses à des questions fréquentes)
+
+                PILIER 3 : LE NETLINKING (autorité)
+                Le netlinking consiste à obtenir des liens depuis d'autres sites de qualité pointant vers le vôtre. Google interprète chaque lien entrant comme un « vote de confiance ».
+                - Privilégier la qualité à la quantité : un lien depuis un site reconnu du secteur vaut plus que dix liens depuis des sites peu fiables
+                - Techniques courantes : partenariats avec des blogs spécialisés, relations presse digitales, annuaires professionnels sérieux, contenu invité (guest blogging)
+                - Éviter absolument l'achat massif de liens de mauvaise qualité, sanctionné par Google
+
+                TABLEAU RÉCAPITULATIF DES PRIORITÉS SELON LE STADE DU SITE
+                - Site récent : priorité au SEO technique et à la production de contenu de base
+                - Site en croissance : priorité au contenu approfondi et au maillage interne
+                - Site établi : priorité au netlinking et à l'amélioration continue du contenu existant
+
+                Un audit SEO régulier (au moins tous les 6 mois) permet de vérifier l'état de ces trois piliers et d'identifier les priorités d'action.
+                """),
+            new LessonSpec("Recherche de mots-clés et optimisation on-page", Lesson.LessonType.VIDEO, 32, """
+                La recherche de mots-clés est l'étape fondatrice de toute stratégie SEO : elle permet d'identifier les termes exacts que tapent les internautes lorsqu'ils recherchent un produit, un service ou une information liée à votre activité.
+
+                LES TYPES D'INTENTION DE RECHERCHE
+                - Intention informationnelle : l'internaute cherche à apprendre ("comment choisir un bon smartphone")
+                - Intention navigationnelle : il cherche un site précis ("page Facebook Orange Sénégal")
+                - Intention transactionnelle : il est prêt à acheter ("acheter smartphone Samsung Dakar livraison")
+                - Intention commerciale : il compare avant d'acheter ("meilleur smartphone moins de 100000 FCFA")
+
+                MÉTHODE DE RECHERCHE DE MOTS-CLÉS EN 4 ÉTAPES
+                1. Lister les sujets principaux liés à votre activité (« brainstorming » de thématiques)
+                2. Utiliser des outils de suggestion (Google Suggest, Google Trends, Ubersuggest, la section « Autres questions posées » de Google) pour trouver les variations et questions réelles des internautes
+                3. Analyser le volume de recherche mensuel et la difficulté de positionnement de chaque mot-clé
+                4. Prioriser les mots-clés de longue traîne (expressions précises de 3 mots ou plus, moins concurrentielles mais avec une intention plus claire), en complément des mots-clés génériques
+
+                Exemple : plutôt que de viser uniquement le mot-clé très concurrentiel « chaussures », une boutique en ligne ciblera aussi « chaussures de sport femme pointure 38 Dakar livraison rapide », un mot-clé de longue traîne avec moins de concurrence et un internaute proche de l'achat.
+
+                L'OPTIMISATION ON-PAGE
+                Une fois les mots-clés choisis, il faut les intégrer intelligemment dans chaque page :
+                - La balise Title (titre affiché dans les résultats de recherche) : inclure le mot-clé principal, idéalement en début de titre, en moins de 60 caractères
+                - La méta-description (résumé affiché sous le titre) : rédiger un texte incitatif de 150-160 caractères incluant le mot-clé
+                - La balise H1 : un seul H1 par page, reprenant le mot-clé principal
+                - Les balises H2/H3 : structurer le contenu en sous-thèmes intégrant des mots-clés secondaires
+                - Les URL : courtes, lisibles, contenant le mot-clé (exemple : /chaussures-sport-femme plutôt que /page.php?id=452)
+                - Les images : nommer les fichiers et remplir l'attribut « alt » avec des descriptions incluant les mots-clés pertinents
+
+                Une optimisation on-page rigoureuse, combinée à une recherche de mots-clés pertinente, constitue la base de tout bon positionnement dans les résultats de recherche.
+                """),
+            new LessonSpec("Étude de cas : la refonte SEO d'une boutique en ligne de mode", Lesson.LessonType.PDF, 32, """
+                ÉTUDE DE CAS : KOLOR MODE, BOUTIQUE DE MODE EN LIGNE
+
+                Kolor Mode est une boutique en ligne ivoirienne spécialisée dans la mode africaine contemporaine. Lancée en 2022, elle générait un trafic organique quasi inexistant (moins de 150 visites/mois via Google) malgré un catalogue de plus de 300 produits.
+
+                DIAGNOSTIC INITIAL (AUDIT SEO)
+                - Temps de chargement moyen des pages : 6,8 secondes (largement au-dessus du seuil recommandé de 3 secondes)
+                - Aucune balise Title ni méta-description personnalisée (toutes les pages produits affichaient le même titre générique)
+                - Fiches produits très courtes (30-40 mots), sans contenu éditorial
+                - Aucun lien externe pointant vers le site (autorité de domaine quasi nulle)
+                - Site non optimisé pour mobile alors que 85 % du trafic potentiel provenait de smartphones
+
+                PLAN D'ACTION SUR 4 MOIS
+
+                Mois 1 - SEO technique :
+                - Compression des images et mise en place d'un système de cache, réduisant le temps de chargement à 2,4 secondes
+                - Correction de l'affichage mobile (design responsive)
+
+                Mois 2 - Recherche de mots-clés et contenu :
+                - Identification de 45 mots-clés de longue traîne pertinents (exemple : « robe wax femme taille 42 livraison Abidjan »)
+                - Réécriture des 300 fiches produits avec des descriptions de 150 à 200 mots, incluant les mots-clés ciblés
+                - Création d'un blog avec des articles de conseils mode (« comment associer un boubou moderne »)
+
+                Mois 3 - Optimisation on-page :
+                - Réécriture de toutes les balises Title et méta-descriptions
+                - Restructuration des catégories avec un maillage interne cohérent
+
+                Mois 4 - Netlinking :
+                - Partenariats avec 5 blogs mode et lifestyle ivoiriens pour des articles invités avec liens vers le site
+                - Inscription dans 3 annuaires professionnels sérieux du secteur e-commerce
+
+                RÉSULTATS APRÈS 4 MOIS
+                - Trafic organique mensuel : de 150 à 2 900 visites (+1833 %)
+                - Nombre de mots-clés positionnés en première page Google : de 2 à 68
+                - Taux de conversion du trafic organique : 3,2 %
+                - Chiffre d'affaires généré par le SEO : environ 1 800 000 FCFA sur le 4e mois, contre quasiment 0 au départ
+
+                LEÇONS À RETENIR
+                - Le SEO technique est un prérequis : aucun contenu, même excellent, ne compense un site trop lent ou non adapté au mobile
+                - Le contenu de qualité sur chaque fiche produit a un impact direct sur le positionnement et la conversion
+                - Les résultats SEO ne sont jamais immédiats : ils se construisent sur plusieurs mois, avec des effets qui s'accumulent
+                - Le netlinking de qualité, même limité en volume, peut significativement renforcer l'autorité d'un jeune site
+                """),
+            new LessonSpec("Pratique : suivre les KPI SEO et calculer le taux de conversion organique (exercice Excel)", Lesson.LessonType.EXCEL_EXERCISE, 22, """
+                Mettez en pratique le suivi des indicateurs de performance SEO (KPI) d'un site e-commerce sur 3 mois.
+
+                Un tableau "Suivi mensuel du trafic organique" est déjà prêt avec les colonnes Mois, Trafic organique (visites), Mots-clés en 1ère page, Conversions, Taux de conversion et Revenu généré (FCFA), ainsi qu'une ligne TOTAUX (ligne 5) qui additionne automatiquement le Trafic organique, les Conversions et le Revenu grâce à la formule =SOMME(...).
+
+                Les données brutes de 3 mois (Mois 1, Mois 2, Mois 3) sont déjà saisies dans les colonnes Trafic organique, Mots-clés en 1ère page, Conversions et Revenu généré (lignes 2 à 4).
+
+                Votre mission :
+                1. Dans la colonne Taux de conversion (colonne E), calculez pour chaque mois le taux de conversion avec la formule : Conversions / Trafic organique
+                2. Dans la cellule E5 (ligne TOTAUX), calculez le taux de conversion moyen global avec la formule : Total des conversions / Total du trafic
+                3. Dans la colonne G (Revenu moyen par visite), calculez pour chaque mois : Revenu généré / Trafic organique
+                4. Observez l'évolution du nombre de mots-clés en première page d'un mois à l'autre et mettez-la en relation avec l'évolution du trafic et du revenu
+
+                Rappel des formules :
+                - Taux de conversion = Nombre de conversions / Nombre de visites
+                - Revenu moyen par visite = Revenu total / Nombre de visites
+
+                Une fois les formules saisies, vérifiez que le taux de conversion global (ligne TOTAUX) se situe entre le taux le plus bas et le taux le plus haut des 3 mois - c'est un bon indicateur de cohérence des calculs. Cliquez ensuite sur "Marquer comme terminé".
+                """, """
+                {"cells":{
+                  "A1":{"raw":"Mois","bold":true},
+                  "B1":{"raw":"Trafic organique","bold":true},
+                  "C1":{"raw":"Mots-clés en 1ère page","bold":true},
+                  "D1":{"raw":"Conversions","bold":true},
+                  "E1":{"raw":"Taux de conversion","bold":true},
+                  "F1":{"raw":"Revenu généré (FCFA)","bold":true},
+                  "G1":{"raw":"Revenu moyen par visite","bold":true},
+                  "A2":{"raw":"Mois 1"},
+                  "B2":{"raw":"950"},
+                  "C2":{"raw":"12"},
+                  "D2":{"raw":"19"},
+                  "F2":{"raw":"380000","format":"currency"},
+                  "A3":{"raw":"Mois 2"},
+                  "B3":{"raw":"1800"},
+                  "C3":{"raw":"34"},
+                  "D3":{"raw":"45"},
+                  "F3":{"raw":"900000","format":"currency"},
+                  "A4":{"raw":"Mois 3"},
+                  "B4":{"raw":"2900"},
+                  "C4":{"raw":"68"},
+                  "D4":{"raw":"93"},
+                  "F4":{"raw":"1800000","format":"currency"},
+                  "A5":{"raw":"TOTAUX","bold":true},
+                  "B5":{"raw":"=SOMME(B2:B4)","bold":true},
+                  "D5":{"raw":"=SOMME(D2:D4)","bold":true},
+                  "F5":{"raw":"=SOMME(F2:F4)","bold":true,"format":"currency"}
+                }}
+                """),
+            new LessonSpec("Quiz : SEO et Growth Marketing", Lesson.LessonType.QUIZ, 15, """
+                Ce quiz vous permet de vérifier votre compréhension des notions essentielles abordées dans ce module :
+
+                - Le fonctionnement des moteurs de recherche : crawl, indexation et classement
+                - Les trois piliers du SEO : SEO technique, contenu et netlinking, et leurs priorités selon le stade de vie d'un site
+                - La méthode de recherche de mots-clés (intentions de recherche, longue traîne) et les bonnes pratiques d'optimisation on-page (Title, méta-description, Hn, URL, balises alt)
+                - Les facteurs de succès d'une refonte SEO : optimisation technique, enrichissement du contenu, netlinking de qualité
+                - Le calcul et l'interprétation du taux de conversion organique et du revenu moyen par visite
+
+                Avant de répondre, relisez si besoin les leçons précédentes : "Comment fonctionnent les moteurs de recherche : crawl, index, classement", "Les 3 piliers du SEO : technique, contenu et netlinking", "Recherche de mots-clés et optimisation on-page" et "Étude de cas : la refonte SEO d'une boutique en ligne de mode".
+
+                Conseil : pour les questions techniques, associez toujours chaque bonne pratique à l'un des trois piliers du SEO (technique, contenu, netlinking) afin de structurer votre raisonnement.
+
+                Bonne chance !
+                """)
+        );
+    }
+
+    private List<LessonSpec> marketingCours3Lessons() {
+        return List.of(
+            new LessonSpec("Panorama des réseaux sociaux et de leurs audiences", Lesson.LessonType.VIDEO, 22, """
+                Chaque réseau social possède sa propre culture, son propre format de contenu privilégié et une audience aux caractéristiques spécifiques. Choisir les bons réseaux pour sa marque est une décision stratégique qui doit se baser sur la présence réelle de sa cible, et non sur la popularité générale de la plateforme.
+
+                FACEBOOK
+                - Audience très large et intergénérationnelle, forte pénétration en Afrique de l'Ouest
+                - Formats privilégiés : publications texte/image, vidéos, groupes communautaires, Marketplace
+                - Usage marketing : notoriété, service client, vente directe via Marketplace et messagerie
+
+                INSTAGRAM
+                - Audience plus jeune (18-35 ans), forte dimension visuelle et esthétique
+                - Formats privilégiés : photos soignées, Reels (vidéos courtes), Stories éphémères
+                - Usage marketing : image de marque, mode, beauté, restauration, produits visuellement attractifs
+
+                WHATSAPP
+                - Messagerie la plus utilisée en Afrique francophone, taux d'ouverture des messages très élevé
+                - Usage marketing : relation client individualisée, WhatsApp Business pour catalogues et commandes, diffusion de listes de diffusion
+
+                TIKTOK
+                - Audience jeune (16-30 ans), forte croissance en Afrique de l'Ouest
+                - Formats privilégiés : vidéos courtes et divertissantes, tendances et défis (« challenges »)
+                - Usage marketing : notoriété auprès des jeunes, contenu créatif viral, collaboration avec des créateurs de contenu (influenceurs)
+
+                LINKEDIN
+                - Audience professionnelle (cadres, entrepreneurs, chercheurs d'emploi)
+                - Usage marketing : marketing B2B (entreprise à entreprise), recrutement, marque employeur, contenu d'expertise
+
+                MÉTHODE POUR CHOISIR SES RÉSEAUX PRIORITAIRES
+                1. Identifier où se trouve réellement le persona d'acheteur défini précédemment
+                2. Analyser les réseaux utilisés par la concurrence directe et leur niveau d'engagement
+                3. Évaluer sa capacité réelle à produire du contenu adapté à chaque plateforme (une vidéo TikTok ne se produit pas comme une publication LinkedIn)
+                4. Concentrer ses efforts sur 2 ou 3 réseaux maîtrisés plutôt que de se disperser sur tous les canaux
+
+                Dans les leçons suivantes, nous verrons comment organiser sa production de contenu avec un calendrier éditorial, puis comment lancer et piloter des campagnes publicitaires payantes sur ces plateformes.
+                """),
+            new LessonSpec("Construire un calendrier éditorial et une ligne éditoriale de marque", Lesson.LessonType.PDF, 27, """
+                Publier du contenu sur les réseaux sociaux sans planification conduit rapidement à l'essoufflement et à l'incohérence. Le calendrier éditorial est l'outil qui structure la production et la diffusion de contenu dans la durée.
+
+                LA LIGNE ÉDITORIALE : DÉFINIR L'IDENTITÉ DE LA MARQUE
+                Avant de planifier des publications, il faut définir la ligne éditoriale, c'est-à-dire les règles qui garantissent la cohérence de la communication :
+                - Le ton de voix : formel, humoristique, inspirant, proche du client... (constant sur toutes les publications)
+                - Les valeurs et messages clés à transmettre régulièrement
+                - La charte visuelle : couleurs, typographies, styles de photos/vidéos
+                - Ce que la marque ne fera jamais (sujets ou tons à éviter)
+
+                LES PILIERS DE CONTENU
+                Une bonne pratique consiste à définir 3 à 5 « piliers de contenu » qui structurent toutes les publications, par exemple pour une marque de cosmétiques :
+                - Pilier « Éducation » : conseils d'utilisation des produits
+                - Pilier « Coulisses » : fabrication, équipe, valeurs de l'entreprise
+                - Pilier « Preuve sociale » : témoignages et avis clients
+                - Pilier « Promotion » : offres, nouveautés, lancements
+                - Pilier « Engagement » : sondages, questions, jeux-concours
+
+                CONSTRUIRE LE CALENDRIER ÉDITORIAL
+                Le calendrier éditorial planifie, pour chaque publication future :
+                - La date et l'heure de publication (en tenant compte des moments où l'audience est la plus active)
+                - Le réseau social concerné
+                - Le pilier de contenu et le format (image, vidéo, carrousel, Story...)
+                - Le texte d'accompagnement et les hashtags
+                - L'objectif de la publication (notoriété, engagement, conversion) et l'appel à l'action
+
+                FRÉQUENCE DE PUBLICATION RECOMMANDÉE (à titre indicatif)
+                - Facebook : 3 à 5 publications par semaine
+                - Instagram (fil + Stories) : 3 à 4 publications au fil, Stories quotidiennes
+                - TikTok : 3 à 7 vidéos par semaine (la régularité prime sur la perfection)
+                - LinkedIn : 2 à 3 publications par semaine
+
+                BONNES PRATIQUES
+                - Préparer le calendrier au moins 2 à 4 semaines à l'avance, tout en gardant de la flexibilité pour l'actualité
+                - Varier les formats et les piliers pour éviter la monotonie
+                - Analyser chaque semaine les publications les plus performantes pour ajuster le calendrier suivant
+
+                Un calendrier éditorial bien construit garantit une présence régulière, cohérente et alignée sur les objectifs marketing de la marque.
+                """),
+            new LessonSpec("Créer et piloter une campagne Facebook et Instagram Ads", Lesson.LessonType.VIDEO, 32, """
+                La publicité sur Facebook et Instagram (gérée via le Gestionnaire de publicités Meta) permet de toucher une audience précise moyennant un budget maîtrisé. Comprendre sa structure et sa logique de pilotage est essentiel pour éviter de gaspiller son budget.
+
+                LA STRUCTURE D'UNE CAMPAGNE META ADS
+                Toute campagne s'organise en 3 niveaux hiérarchiques :
+                1. La campagne : définit l'objectif marketing global (notoriété, trafic, engagement, génération de leads, ventes)
+                2. L'ensemble de publicités (ad set) : définit le ciblage (audience), le budget, le calendrier de diffusion et l'emplacement (fil Facebook, Stories, Reels, Audience Network)
+                3. La publicité (ad) : le contenu visuel et textuel effectivement montré à l'audience (image, vidéo, carrousel)
+
+                LE CIBLAGE DE L'AUDIENCE
+                - Ciblage démographique : âge, sexe, localisation, langue
+                - Ciblage par centres d'intérêt : pages suivies, comportements d'achat déclarés
+                - Audience personnalisée : basée sur vos propres données (liste de clients, visiteurs du site web)
+                - Audience similaire (« lookalike ») : des profils qui ressemblent à vos meilleurs clients existants, générée automatiquement par l'algorithme Meta
+
+                CHOISIR SON OBJECTIF ET SA STRATÉGIE D'ENCHÈRES
+                Meta Ads propose différents objectifs selon l'étape du tunnel de conversion visée. Pour une campagne de notoriété, on optimisera pour la couverture (reach). Pour une campagne de conversion, on optimisera directement pour l'action souhaitée (achat, formulaire rempli), à condition que le pixel de suivi soit correctement installé sur le site.
+
+                MÉTHODE DE PILOTAGE D'UNE CAMPAGNE
+                1. Démarrer avec un budget test modeste (par exemple 3 000 à 5 000 FCFA/jour) sur 3-5 jours pour identifier les meilleures combinaisons audience/visuel
+                2. Tester plusieurs versions du visuel et du texte (A/B test) pour identifier ce qui fonctionne le mieux
+                3. Surveiller quotidiennement le coût par résultat et le désactiver si un ensemble de publicités sous-performe
+                4. Une fois la meilleure combinaison identifiée, augmenter progressivement le budget (jamais brutalement, au risque de perturber l'algorithme d'optimisation)
+                5. Renouveler régulièrement les visuels pour éviter la « fatigue publicitaire » (baisse de performance quand la même publicité est vue trop souvent par la même audience)
+
+                Le pilotage rigoureux d'une campagne publicitaire, avec des tests réguliers et une lecture attentive des indicateurs, permet de maximiser le retour sur chaque franc investi.
+                """),
+            new LessonSpec("Étude de cas : le lancement publicitaire d'une marque de cosmétiques bio en ligne", Lesson.LessonType.PDF, 32, """
+                ÉTUDE DE CAS : NATURA BEAUTY, MARQUE DE COSMÉTIQUES BIO
+
+                Natura Beauty est une marque ivoirienne de cosmétiques à base d'ingrédients naturels (karité, huile de coco, savon noir) vendue exclusivement en ligne. Avant sa campagne publicitaire, la marque ne réalisait des ventes qu'auprès de son entourage proche, soit environ 25 commandes par mois.
+
+                OBJECTIF DE LA CAMPAGNE
+                Générer 150 commandes par mois via la publicité Facebook et Instagram, avec un budget mensuel de 250 000 FCFA, tout en maintenant un coût d'acquisition client (CAC) inférieur à 3 000 FCFA.
+
+                STRUCTURE DE LA CAMPAGNE
+                - Campagne 1 (Notoriété) : vidéos courtes montrant la fabrication artisanale des produits, ciblant les femmes de 20-45 ans en Côte d'Ivoire intéressées par le bio et le naturel - budget 60 000 FCFA
+                - Campagne 2 (Trafic/Engagement) : carrousels présentant la gamme de produits avec témoignages clients, ciblant les personnes ayant interagi avec la campagne 1 - budget 90 000 FCFA
+                - Campagne 3 (Conversion) : publicités avec offre de lancement (-15 % première commande), ciblant une audience similaire (lookalike) aux clientes existantes - budget 100 000 FCFA
+
+                PHASE DE TEST (SEMAINE 1)
+                - 4 visuels différents testés simultanément avec un petit budget (5 000 FCFA/jour chacun)
+                - Le visuel « avant/après utilisation du savon noir » obtient un taux de clic 3 fois supérieur aux autres
+
+                AJUSTEMENTS (SEMAINES 2 À 4)
+                - Réallocation de 70 % du budget vers le visuel gagnant
+                - Élargissement de l'audience similaire de 1 % à 3 % pour toucher davantage de personnes
+                - Renouvellement du visuel en semaine 4 pour éviter la fatigue publicitaire (baisse du taux de clic observée en fin de semaine 3)
+
+                RÉSULTATS APRÈS 1 MOIS
+                - Nombre de commandes : 178 (objectif dépassé)
+                - Coût d'acquisition client moyen : 2 400 FCFA
+                - Retour sur les dépenses publicitaires (ROAS) : 4,2 (chaque 1 FCFA investi a généré 4,2 FCFA de revenu)
+                - Taux de conversion des visiteurs venant des publicités : 5,8 %
+
+                LEÇONS À RETENIR
+                - Tester plusieurs visuels à petite échelle avant d'engager le budget principal réduit fortement le risque
+                - La structure en 3 campagnes (notoriété, considération, conversion) permet de guider progressivement le prospect jusqu'à l'achat
+                - Le renouvellement régulier des visuels est indispensable pour maintenir la performance dans la durée
+                - Le ROAS est l'indicateur clé pour juger de la rentabilité réelle d'une campagne publicitaire
+                """),
+            new LessonSpec("Pratique : suivi budgétaire multi-canal et calcul du ROAS (exercice Excel)", Lesson.LessonType.EXCEL_EXERCISE, 22, """
+                Mettez en pratique le suivi d'un budget publicitaire réparti sur plusieurs canaux et le calcul du ROAS (Return On Ad Spend - retour sur les dépenses publicitaires).
+
+                Un tableau "Suivi budgétaire multi-canal" est déjà prêt avec les colonnes Canal, Budget alloué (FCFA), Dépense réelle (FCFA), Revenu généré (FCFA), ROAS et Écart budgétaire, ainsi qu'une ligne TOTAUX (ligne 5) qui additionne automatiquement le Budget alloué, la Dépense réelle et le Revenu généré grâce à la formule =SOMME(...).
+
+                Les données de 3 canaux (Facebook Ads, Instagram Ads, TikTok Ads) sont déjà saisies dans les colonnes Budget alloué, Dépense réelle et Revenu généré (lignes 2 à 4).
+
+                Votre mission :
+                1. Dans la colonne ROAS (colonne E), calculez pour chaque canal le retour sur les dépenses publicitaires avec la formule : Revenu généré / Dépense réelle
+                2. Dans la colonne Écart budgétaire (colonne F), calculez la différence entre le budget alloué et la dépense réelle avec la formule : Budget alloué - Dépense réelle
+                3. Complétez la ligne TOTAUX pour le ROAS global (Revenu total / Dépense totale) et l'écart budgétaire global
+                4. Identifiez le canal ayant le meilleur ROAS : c'est celui vers lequel il serait pertinent de réallouer une partie du budget du canal le moins performant
+
+                Rappel des formules :
+                - ROAS = Revenu généré par la publicité / Dépense publicitaire
+                - Écart budgétaire = Budget alloué - Dépense réelle (un écart positif signifie un budget non consommé, un écart négatif un dépassement)
+
+                Une fois toutes les formules saisies, vérifiez que le ROAS global (ligne TOTAUX) se situe bien entre le ROAS le plus faible et le plus élevé des 3 canaux. Cliquez ensuite sur "Marquer comme terminé".
+                """, """
+                {"cells":{
+                  "A1":{"raw":"Canal","bold":true},
+                  "B1":{"raw":"Budget alloué (FCFA)","bold":true},
+                  "C1":{"raw":"Dépense réelle (FCFA)","bold":true},
+                  "D1":{"raw":"Revenu généré (FCFA)","bold":true},
+                  "E1":{"raw":"ROAS","bold":true},
+                  "F1":{"raw":"Écart budgétaire","bold":true},
+                  "A2":{"raw":"Facebook Ads"},
+                  "B2":{"raw":"100000","format":"currency"},
+                  "C2":{"raw":"95000","format":"currency"},
+                  "D2":{"raw":"399000","format":"currency"},
+                  "A3":{"raw":"Instagram Ads"},
+                  "B3":{"raw":"90000","format":"currency"},
+                  "C3":{"raw":"88000","format":"currency"},
+                  "D3":{"raw":"264000","format":"currency"},
+                  "A4":{"raw":"TikTok Ads"},
+                  "B4":{"raw":"60000","format":"currency"},
+                  "C4":{"raw":"62000","format":"currency"},
+                  "D4":{"raw":"148800","format":"currency"},
+                  "A5":{"raw":"TOTAUX","bold":true},
+                  "B5":{"raw":"=SOMME(B2:B4)","bold":true,"format":"currency"},
+                  "C5":{"raw":"=SOMME(C2:C4)","bold":true,"format":"currency"},
+                  "D5":{"raw":"=SOMME(D2:D4)","bold":true,"format":"currency"}
+                }}
+                """),
+            new LessonSpec("Quiz : Réseaux sociaux et publicité en ligne", Lesson.LessonType.QUIZ, 15, """
+                Ce quiz vous permet de vérifier votre compréhension des notions essentielles abordées dans ce module :
+
+                - Les spécificités de chaque réseau social (Facebook, Instagram, WhatsApp, TikTok, LinkedIn) et les critères pour choisir les canaux prioritaires de sa marque
+                - La construction d'une ligne éditoriale (ton, valeurs, charte visuelle) et d'un calendrier éditorial structuré autour de piliers de contenu
+                - La structure hiérarchique d'une campagne Meta Ads (campagne, ensemble de publicités, publicité) et les options de ciblage disponibles
+                - La méthode de test et de pilotage d'une campagne publicitaire (budget test, A/B test, fatigue publicitaire)
+                - Le calcul et l'interprétation du ROAS (retour sur les dépenses publicitaires) et de l'écart budgétaire
+
+                Avant de répondre, relisez si besoin les leçons précédentes : "Panorama des réseaux sociaux et de leurs audiences", "Construire un calendrier éditorial et une ligne éditoriale de marque", "Créer et piloter une campagne Facebook et Instagram Ads" et "Étude de cas : le lancement publicitaire d'une marque de cosmétiques bio en ligne".
+
+                Conseil : pour les questions de calcul, identifiez d'abord le revenu généré et la dépense engagée, puis appliquez la formule du ROAS (Revenu / Dépense) avant de comparer les canaux entre eux.
+
+                Bonne chance !
+                """)
+        );
+    }
+
+    // ===================== Développement Personnel =====================
+
+    private List<LessonSpec> devPersoCours1Lessons() {
+        return List.of(
+            new LessonSpec("Qu'est-ce que le développement personnel ? Poser les bases d'un changement durable", Lesson.LessonType.VIDEO, 25, """
+                Le développement personnel est une démarche volontaire et continue par laquelle une personne apprend à mieux se connaître, développe son potentiel et agit concrètement pour améliorer sa vie personnelle et professionnelle. Ce n'est pas une mode passagère ni une collection de formules toutes faites : c'est un ensemble de connaissances et d'outils issus de la psychologie positive, des sciences de l'éducation des adultes et du coaching, que chacun peut s'approprier à son rythme.
+
+                Pourquoi s'engager dans une démarche de développement personnel ?
+                - Mieux se connaître : identifier ses forces, ses limites, ses valeurs et ce qui donne du sens à sa vie
+                - Gagner en autonomie et en confiance pour prendre des décisions importantes
+                - Améliorer ses relations familiales, sociales et professionnelles
+                - Progresser dans sa carrière ou ses études grâce à une meilleure organisation et une meilleure gestion de soi
+                - Renforcer son bien-être général et sa capacité à traverser les difficultés
+
+                Deux notions essentielles à connaître dès le départ :
+
+                1. L'état d'esprit de croissance (Carol Dweck) : une personne avec un état d'esprit fixe pense que ses capacités sont figées ("je ne suis pas doué pour ça"). Une personne avec un état d'esprit de croissance pense que ses compétences se développent par l'effort et l'apprentissage ("je ne sais pas encore le faire"). Cette seconde posture est la clé de tout progrès durable.
+
+                2. Le lieu de contrôle (locus of control) : une personne avec un lieu de contrôle interne pense qu'elle a une influence réelle sur ce qui lui arrive, tandis qu'une personne avec un lieu de contrôle externe attribue ses résultats à la chance, aux autres ou aux circonstances. Renforcer son lieu de contrôle interne est l'un des premiers objectifs de ce module.
+
+                Dans les leçons suivantes, vous allez découvrir la roue de la vie pour évaluer votre équilibre actuel, apprendre à clarifier vos valeurs et à fixer des objectifs SMART, puis construire votre propre plan de développement personnel.
+                """),
+            new LessonSpec("La roue de la vie : cartographier les huit piliers de son équilibre personnel", Lesson.LessonType.PDF, 28, """
+                La roue de la vie est un outil visuel simple et puissant utilisé en coaching pour évaluer, en un coup d'œil, le niveau de satisfaction d'une personne dans les grands domaines de son existence. Elle permet d'identifier rapidement les zones d'équilibre et les zones qui méritent une attention prioritaire.
+
+                LES HUIT PILIERS CLASSIQUES DE LA ROUE DE LA VIE
+                - Santé & Énergie : sommeil, alimentation, activité physique, niveau d'énergie général
+                - Finances : revenus, épargne, gestion du budget, sérénité financière
+                - Carrière & Travail : satisfaction professionnelle, progression, reconnaissance
+                - Relations & Famille : qualité des liens avec le conjoint, les enfants, les proches
+                - Développement personnel : apprentissage, lecture, formation, croissance intérieure
+                - Loisirs & Détente : temps libre, plaisir, activités qui ressourcent
+                - Environnement (cadre de vie) : logement, quartier, organisation matérielle du quotidien
+                - Contribution & Sens : engagement communautaire, spiritualité, sentiment d'utilité
+
+                MÉTHODE D'UTILISATION
+                1. Pour chaque domaine, attribuez-vous une note de 0 à 10 correspondant à votre niveau de satisfaction actuel (0 = très insatisfait, 10 = pleinement satisfait)
+                2. Reliez les points pour dessiner votre "roue" : plus elle est ronde et régulière, plus votre vie est équilibrée ; plus elle est irrégulière, plus certains domaines sont négligés
+                3. Identifiez les deux ou trois domaines avec les scores les plus bas : ce sont vos priorités de travail pour les prochains mois
+                4. Pour chaque domaine prioritaire, notez une action concrète que vous pourriez entreprendre dans les 30 prochains jours
+
+                EXEMPLE D'INTERPRÉTATION
+                Une personne qui note 8 en Carrière, 8 en Finances, mais seulement 3 en Santé et 2 en Relations montre un déséquilibre fréquent chez les professionnels très investis dans leur travail : la réussite professionnelle se construit au détriment du corps et des liens affectifs. La roue de la vie permet de rendre ce déséquilibre visible avant qu'il ne provoque un épuisement ou une rupture.
+
+                Dans la prochaine leçon, nous verrons comment transformer les constats de votre roue de la vie en objectifs clairs et atteignables grâce à la clarification des valeurs et à la méthode SMART.
+                """),
+            new LessonSpec("Clarifier ses valeurs et transformer ses aspirations en objectifs SMART", Lesson.LessonType.VIDEO, 30, """
+                Une fois la roue de la vie établie, il faut passer à l'action. Mais avant de fixer des objectifs, il est essentiel de clarifier ses valeurs : ce sont elles qui donnent du sens et de la motivation durable à un objectif.
+
+                CLARIFIER SES VALEURS
+                Une valeur est un principe qui compte profondément pour vous et qui guide vos choix (par exemple : la famille, la liberté, l'apprentissage, la sécurité, l'honnêteté, la réussite, la solidarité). Pour identifier vos valeurs :
+                1. Listez librement une vingtaine de mots qui représentent ce qui compte pour vous
+                2. Regroupez les mots proches en familles
+                3. Retenez vos 5 valeurs prioritaires
+                4. Pour chacune, demandez-vous : "est-ce que ma vie actuelle respecte cette valeur ?"
+
+                Un objectif aligné avec vos valeurs est beaucoup plus facile à tenir dans la durée qu'un objectif imposé de l'extérieur ou choisi par comparaison avec les autres.
+
+                LA MÉTHODE SMART
+                Une fois les priorités identifiées grâce à la roue de la vie et aux valeurs, il faut les traduire en objectifs SMART :
+                - Spécifique : l'objectif est précis et clair, sans ambiguïté
+                - Mesurable : on peut vérifier objectivement s'il est atteint (un chiffre, un fait observable)
+                - Atteignable : il est ambitieux mais réaliste compte tenu de vos ressources actuelles
+                - Réaliste (pertinent) : il a du sens par rapport à vos valeurs et à votre situation
+                - Temporellement défini : il a une date limite claire
+
+                EXEMPLE DE TRANSFORMATION
+                Objectif vague : "Je veux être en meilleure santé."
+                Objectif SMART : "Je marche 30 minutes, 4 fois par semaine, pendant les 3 prochains mois, et je perds 3 kilos d'ici la fin du trimestre."
+
+                Autre exemple :
+                Objectif vague : "Je veux progresser dans mon travail."
+                Objectif SMART : "D'ici 6 mois, je termine une certification en gestion de projet et je propose une réunion mensuelle avec mon responsable pour faire le point sur mon évolution."
+
+                Dans la prochaine leçon, nous allons appliquer toute cette méthode à un cas concret : celui d'Aïssatou, qui construit son plan de développement personnel sur 12 mois.
+                """),
+            new LessonSpec("Étude de cas : le plan de développement personnel de Aïssatou sur 12 mois", Lesson.LessonType.PDF, 32, """
+                ÉTUDE DE CAS : AÏSSATOU, 29 ANS, COMPTABLE
+
+                Aïssatou travaille dans un cabinet comptable depuis 5 ans. Elle a réalisé sa roue de la vie et obtient les scores suivants sur 10 : Carrière 8, Finances 7, Environnement 6, Développement personnel 4, Contribution & Sens 4, Relations & Famille 3, Loisirs & Détente 3, Santé & Énergie 2.
+
+                ÉTAPE 1 : IDENTIFIER LES PRIORITÉS
+                Les trois scores les plus bas concernent la Santé, les Loisirs et les Relations. Aïssatou constate qu'elle passe la majorité de son temps et de son énergie sur son travail, au détriment de son corps et de ses proches.
+
+                ÉTAPE 2 : CLARIFIER LES VALEURS
+                Après l'exercice de clarification, Aïssatou identifie ses 5 valeurs prioritaires : la santé, la famille, l'apprentissage, l'honnêteté et la réussite. Elle réalise que sa vie actuelle respecte bien la réussite et l'apprentissage, mais néglige fortement la santé et la famille.
+
+                ÉTAPE 3 : FIXER TROIS OBJECTIFS SMART
+                1. Santé : "Je pratique une activité physique 3 fois par semaine (30 minutes de marche rapide) pendant 6 mois, et je fais un bilan médical de contrôle d'ici la fin du trimestre."
+                2. Relations & Famille : "Je consacre un dimanche par mois exclusivement à ma famille, sans téléphone professionnel, pendant les 12 prochains mois."
+                3. Loisirs & Détente : "Je m'inscris à un cours de couture le samedi matin dès le mois prochain et j'y assiste au moins 3 fois par mois."
+
+                ÉTAPE 4 : PLAN D'ACTION ET JALONS MENSUELS
+                Mois 1-2 : mise en place des nouvelles habitudes (marche, dimanche en famille, inscription au cours)
+                Mois 3 : bilan médical de mi-parcours et ajustement si nécessaire
+                Mois 6 : évaluation à mi-parcours de la roue de la vie ; les scores de Santé et Relations devraient progresser d'au moins 2 points
+                Mois 12 : nouvelle roue de la vie complète, bilan de l'année et définition de nouveaux objectifs
+
+                TRAVAIL À FAIRE
+                En vous inspirant de la démarche d'Aïssatou : identifiez vos deux domaines les plus faibles sur votre propre roue de la vie, rédigez un objectif SMART pour chacun, et prévoyez au moins deux jalons de suivi dans l'année.
+                """),
+            new LessonSpec("Mon bilan de vie : construire sa roue de la vie chiffrée (exercice Excel)", Lesson.LessonType.EXCEL_EXERCISE, 20, """
+                Mettez en pratique la roue de la vie directement dans le tableur intégré.
+
+                Un tableau est déjà prêt avec les 8 domaines de vie, une colonne "Score actuel" (satisfaction sur 10), une colonne "Priorité" (poids de 1 à 5 selon l'importance que vous accordez à ce domaine en ce moment) et une colonne "Score pondéré" qui multiplie automatiquement le score par le poids grâce à la formule =B×C.
+
+                Votre mission :
+                1. Ajustez les valeurs des colonnes "Score actuel" (B) et "Priorité" (C) pour qu'elles reflètent votre propre situation actuelle
+                2. Observez comment la colonne "Score pondéré" (D) se met à jour automatiquement
+                3. Vérifiez la ligne TOTAUX (ligne 13) : elle calcule la moyenne de vos scores de satisfaction (cellule B13, formule =MOYENNE(...)) et la somme totale de vos scores pondérés (cellule D13, formule =SOMME(...))
+                4. Identifiez les deux domaines avec le score le plus bas : ce sont vos priorités d'action pour le mois prochain
+
+                Une fois le tableau complété, comparez votre moyenne globale (B13) à 7/10 : en dessous de ce seuil, considérez qu'il s'agit d'un signal pour agir rapidement sur les domaines concernés. Cliquez ensuite sur "Marquer comme terminé".
+                """, """
+                {"cells":{
+                  "A1":{"raw":"MA ROUE DE LA VIE - BILAN PERSONNEL","bold":true},
+                  "A3":{"raw":"Domaine de vie","bold":true},
+                  "B3":{"raw":"Score actuel (/10)","bold":true},
+                  "C3":{"raw":"Priorité (poids /5)","bold":true},
+                  "D3":{"raw":"Score pondéré (Score × Poids)","bold":true},
+                  "A4":{"raw":"Santé & Énergie"},
+                  "B4":{"raw":"6","format":"number"},
+                  "C4":{"raw":"5","format":"number"},
+                  "D4":{"raw":"=B4*C4","format":"number"},
+                  "A5":{"raw":"Finances"},
+                  "B5":{"raw":"5","format":"number"},
+                  "C5":{"raw":"4","format":"number"},
+                  "D5":{"raw":"=B5*C5","format":"number"},
+                  "A6":{"raw":"Carrière & Travail"},
+                  "B6":{"raw":"7","format":"number"},
+                  "C6":{"raw":"5","format":"number"},
+                  "D6":{"raw":"=B6*C6","format":"number"},
+                  "A7":{"raw":"Relations & Famille"},
+                  "B7":{"raw":"8","format":"number"},
+                  "C7":{"raw":"4","format":"number"},
+                  "D7":{"raw":"=B7*C7","format":"number"},
+                  "A8":{"raw":"Développement personnel"},
+                  "B8":{"raw":"4","format":"number"},
+                  "C8":{"raw":"3","format":"number"},
+                  "D8":{"raw":"=B8*C8","format":"number"},
+                  "A9":{"raw":"Loisirs & Détente"},
+                  "B9":{"raw":"3","format":"number"},
+                  "C9":{"raw":"2","format":"number"},
+                  "D9":{"raw":"=B9*C9","format":"number"},
+                  "A10":{"raw":"Environnement (cadre de vie)"},
+                  "B10":{"raw":"7","format":"number"},
+                  "C10":{"raw":"3","format":"number"},
+                  "D10":{"raw":"=B10*C10","format":"number"},
+                  "A11":{"raw":"Contribution & Sens"},
+                  "B11":{"raw":"5","format":"number"},
+                  "C11":{"raw":"3","format":"number"},
+                  "D11":{"raw":"=B11*C11","format":"number"},
+                  "A13":{"raw":"TOTAUX","bold":true},
+                  "B13":{"raw":"=MOYENNE(B4:B11)","bold":true,"format":"number"},
+                  "D13":{"raw":"=SOMME(D4:D11)","bold":true,"format":"number"}
+                }}
+                """),
+            new LessonSpec("Quiz : Les fondations du développement personnel", Lesson.LessonType.QUIZ, 15, """
+                Ce quiz vous permet de vérifier votre compréhension des notions essentielles abordées dans ce module :
+
+                - La définition du développement personnel et la différence entre état d'esprit fixe et état d'esprit de croissance
+                - Le lieu de contrôle interne et son importance pour agir sur sa vie
+                - Les huit piliers de la roue de la vie et la méthode pour l'utiliser
+                - La clarification des valeurs personnelles comme fondement de la motivation durable
+                - La méthode SMART pour transformer une aspiration vague en objectif clair et atteignable
+                - L'application de ces outils à un cas concret de construction d'un plan de développement personnel sur 12 mois
+
+                Avant de répondre, relisez si besoin les leçons précédentes : "Qu'est-ce que le développement personnel ? Poser les bases d'un changement durable", "La roue de la vie : cartographier les huit piliers de son équilibre personnel", "Clarifier ses valeurs et transformer ses aspirations en objectifs SMART" et "Étude de cas : le plan de développement personnel de Aïssatou sur 12 mois".
+
+                Conseil : pour chaque question, demandez-vous d'abord à quel pilier de la roue de la vie ou à quelle étape de la méthode SMART elle se rapporte.
+
+                Bonne chance !
+                """)
+        );
+    }
+
+    private List<LessonSpec> devPersoCours2Lessons() {
+        return List.of(
+            new LessonSpec("Comprendre son rapport au temps : chronotype, énergie et fuites de temps", Lesson.LessonType.VIDEO, 25, """
+                Bien gérer son temps ne consiste pas seulement à remplir un agenda : c'est avant tout une question de gestion de son énergie et de ses priorités. Cette leçon pose les bases indispensables avant d'aborder les outils pratiques des prochaines leçons.
+
+                LE CHRONOTYPE : CONNAÎTRE SON HORLOGE BIOLOGIQUE
+                Chaque personne a des périodes de la journée où son énergie et sa concentration sont naturellement plus élevées. On distingue généralement :
+                - Les profils du matin : pic d'énergie tôt le matin, baisse en fin de journée
+                - Les profils du soir : montée en puissance progressive, pic d'énergie en fin d'après-midi ou en soirée
+                - Les profils intermédiaires : énergie plus stable, avec un léger creux après le repas de midi
+
+                Identifier son chronotype permet de placer les tâches qui demandent le plus de concentration (rédaction, analyse, prise de décision) pendant ses heures de haute énergie, et de réserver les tâches administratives ou répétitives pour les heures de moindre énergie.
+
+                LES PRINCIPALES FUITES DE TEMPS
+                - Les réseaux sociaux et notifications non filtrées
+                - Les réunions mal préparées ou sans ordre du jour
+                - La procrastination face aux tâches complexes ou désagréables
+                - Le multitâche, qui donne l'illusion de gagner du temps mais qui augmente en réalité les erreurs et la fatigue mentale
+                - L'incapacité à dire non à des sollicitations non prioritaires
+
+                LA LOI DE PARKINSON
+                Cette loi énonce que "le travail s'étale de façon à occuper le temps disponible pour son achèvement". Concrètement, une tâche à laquelle on accorde 3 heures prendra 3 heures, même si elle pouvait être faite en 1 heure. Se fixer des délais plus courts et réalistes est donc un levier puissant de productivité.
+
+                Dans les prochaines leçons, nous découvrirons des outils concrets pour prioriser (matrice d'Eisenhower), pour se concentrer (Pomodoro, time blocking) et pour organiser une semaine complète (méthode GTD).
+                """),
+            new LessonSpec("La matrice d'Eisenhower et les lois de la priorisation (Pareto, Parkinson, Illich)", Lesson.LessonType.PDF, 28, """
+                Prioriser efficacement est la compétence centrale de la gestion du temps. Cette leçon présente l'outil de référence, la matrice d'Eisenhower, ainsi que plusieurs lois qui éclairent la façon dont nous utilisons réellement notre temps.
+
+                LA MATRICE D'EISENHOWER
+                Cette matrice classe les tâches selon deux critères : leur urgence et leur importance, en quatre quadrants :
+                - Quadrant 1 (Urgent + Important) : "à faire immédiatement" — crises, échéances imminentes, problèmes urgents. Exemple : répondre à un client dont la commande doit partir aujourd'hui.
+                - Quadrant 2 (Important, non urgent) : "à planifier" — formation, prévention, relations, développement personnel, planification stratégique. Exemple : préparer un plan d'action trimestriel.
+                - Quadrant 3 (Urgent, peu important) : "à déléguer" — sollicitations, certains appels et e-mails, interruptions diverses. Exemple : répondre à une demande d'information qu'un collègue pourrait traiter.
+                - Quadrant 4 (Ni urgent ni important) : "à éliminer ou limiter" — distractions, activités qui ne servent aucun objectif. Exemple : défiler sans but les réseaux sociaux.
+
+                La clé de la productivité durable est d'investir chaque semaine davantage de temps dans le Quadrant 2 : c'est lui qui prévient les urgences du Quadrant 1 à long terme.
+
+                LES LOIS DU TEMPS À CONNAÎTRE
+                - Loi de Pareto (80/20) : environ 80 % des résultats proviennent de 20 % des actions. Il faut identifier ces 20 % d'actions à fort impact et leur accorder la priorité.
+                - Loi de Parkinson : une tâche occupe tout le temps qu'on lui accorde. Fixer des délais plus courts augmente souvent l'efficacité sans nuire à la qualité.
+                - Loi d'Illich (rendement décroissant) : au-delà d'un certain seuil de temps continu passé sur une tâche, l'efficacité diminue fortement ; des pauses régulières sont nécessaires.
+                - Loi de Laborit : nous avons naturellement tendance à faire d'abord ce qui est agréable et à repousser ce qui est difficile, même si c'est prioritaire ; en avoir conscience permet de corriger ce biais.
+
+                MÉTHODE PRATIQUE
+                Chaque soir ou chaque début de semaine, classez votre liste de tâches dans les quatre quadrants avant de commencer à agir : cela évite de passer la journée en mode "réaction" et permet de rester concentré sur ce qui compte vraiment.
+                """),
+            new LessonSpec("Techniques de concentration : Pomodoro, time blocking et la règle des deux minutes", Lesson.LessonType.VIDEO, 30, """
+                Après avoir appris à prioriser, il faut apprendre à protéger sa concentration au quotidien. Cette leçon présente trois techniques complémentaires, simples à mettre en œuvre immédiatement.
+
+                LA TECHNIQUE POMODORO
+                Développée par Francesco Cirillo, cette méthode découpe le travail en cycles courts et intenses :
+                1. Choisissez une tâche unique et éliminez les distractions (téléphone en mode avion, notifications coupées)
+                2. Travaillez pendant 25 minutes sans interruption, minutée
+                3. Prenez une pause courte de 5 minutes
+                4. Après 4 cycles ("pomodoros"), prenez une pause longue de 20 à 30 minutes
+
+                Cette technique fonctionne car elle exploite la pression positive d'une contrainte de temps courte (loi de Parkinson) tout en évitant l'épuisement grâce aux pauses régulières.
+
+                LE TIME BLOCKING (BLOCAGE DE TEMPS)
+                Il s'agit de réserver, dans son agenda, des plages horaires dédiées à des tâches ou catégories de tâches précises, plutôt que de laisser la journée se remplir au fil des sollicitations. Par exemple : 8h-10h "travail de fond sur le dossier X", 10h-10h30 "traitement des e-mails", 14h-15h "réunions". Le time blocking transforme les intentions en engagements concrets inscrits dans le calendrier.
+
+                LA RÈGLE DES DEUX MINUTES
+                Si une tâche prend moins de deux minutes à réaliser (répondre à un message court, classer un document, planifier un rendez-vous), faites-la immédiatement plutôt que de la noter pour plus tard : la noter et y revenir prendrait souvent plus de temps que de l'exécuter tout de suite.
+
+                LE TRAITEMENT PAR LOTS (BATCHING)
+                Regrouper les tâches similaires (tous les appels, tous les e-mails, toutes les courses administratives) sur des créneaux dédiés évite les coûts de changement de contexte, qui font perdre en moyenne plusieurs minutes de concentration à chaque interruption.
+
+                Combinées, ces quatre techniques permettent de reprendre le contrôle de ses journées. La prochaine leçon les met en pratique à travers un cas complet de réorganisation d'une semaine de travail.
+                """),
+            new LessonSpec("Étude de cas : réorganiser une semaine surchargée avec la méthode GTD", Lesson.LessonType.PDF, 35, """
+                LA MÉTHODE GTD (GETTING THINGS DONE)
+
+                Développée par David Allen, la méthode GTD repose sur cinq étapes qui permettent de vider son esprit des tâches en suspens et de retrouver de la clarté :
+                1. Collecter : noter toutes les tâches, idées et engagements dans un seul système fiable (carnet, application, boîte de réception unique), sans rien garder "dans sa tête"
+                2. Clarifier : pour chaque élément collecté, décider s'il est actionnable ; si non, le classer (référence, un jour peut-être, corbeille) ; si oui, définir la prochaine action concrète
+                3. Organiser : ranger chaque action dans la bonne catégorie (agenda pour ce qui a une date fixe, listes par contexte pour le reste, liste de projets pour ce qui demande plusieurs étapes)
+                4. Réviser : faire chaque semaine une revue complète de toutes ses listes pour garder le système à jour et fiable
+                5. S'engager : choisir, à chaque instant, la meilleure action à mener selon le contexte, le temps disponible, l'énergie et la priorité
+
+                ÉTUDE DE CAS : LA SEMAINE DE MOUSSA, CHEF DE PROJET
+
+                Moussa se sent débordé : sa boîte mail contient 140 messages non traités, il a des tâches personnelles et professionnelles mélangées dans sa tête, et il travaille en mode "pompier" toute la journée.
+
+                APPLICATION DE LA MÉTHODE :
+                Étape 1 (Collecter) : Moussa liste en 45 minutes tout ce qui occupe son esprit : 32 éléments au total, mélangeant tâches professionnelles, personnelles et idées de projets.
+                Étape 2 (Clarifier) : il élimine 8 éléments obsolètes, classe 6 éléments en référence, et identifie une action concrète pour chacun des 18 éléments restants.
+                Étape 3 (Organiser) : il crée 4 listes par contexte ("Au bureau", "Appels à passer", "En ligne", "Courses"), plus une liste de 3 projets nécessitant plusieurs étapes, et inscrit 5 rendez-vous fixes dans son agenda.
+                Étape 4 (Réviser) : chaque vendredi après-midi, il bloque 30 minutes pour revoir toutes ses listes et préparer la semaine suivante.
+                Étape 5 (S'engager) : chaque matin, il choisit ses 3 tâches prioritaires du jour (méthode dite "3 plus importantes") avant de consulter ses e-mails.
+
+                RÉSULTAT : après deux semaines, Moussa constate une nette diminution de son sentiment de surcharge mentale, car il ne porte plus toutes ses tâches "dans sa tête" en permanence.
+
+                TRAVAIL À FAIRE : réalisez votre propre étape de collecte pendant 30 minutes, puis classez les éléments obtenus selon les 5 étapes de la méthode GTD.
+                """),
+            new LessonSpec("Suivi hebdomadaire du temps : construire son tableau de bord (exercice Excel)", Lesson.LessonType.EXCEL_EXERCISE, 25, """
+                Avant de pouvoir améliorer sa gestion du temps, il faut d'abord savoir précisément comment son temps est actuellement utilisé. Cet exercice vous propose de construire un tableau de bord de suivi hebdomadaire.
+
+                Le tableur contient déjà 9 catégories d'activités courantes (Sommeil, Travail/Étude, Trajets, Repas, Famille & Relations, Sport & Santé, Loisirs & Écrans, Tâches administratives, Autre/imprévu), avec une colonne "Heures / jour (moyenne)" que vous devez ajuster selon votre réalité, ainsi que deux colonnes calculées automatiquement : "Heures / semaine" (=Heures par jour × 7) et "% du temps total" (=Heures semaine / 168, puisqu'une semaine compte 168 heures).
+
+                Votre mission :
+                1. Ajustez les valeurs de la colonne B (Heures / jour) pour refléter une semaine typique de votre vie
+                2. Vérifiez que la ligne TOTAUX (ligne 14) affiche bien 24 heures en B14 (=SOMME(B4:B12)) : si le total dépasse ou est inférieur à 24, corrigez vos estimations, car une journée compte 24 heures
+                3. Observez le total de la colonne D (doit afficher 100 %) : c'est la vérification que l'ensemble de votre temps est bien réparti entre les catégories
+                4. Repérez la catégorie "Loisirs & Écrans" et "Sport & Santé" : comparez leur part respective. Beaucoup de personnes découvrent que le temps d'écran dépasse largement le temps consacré au sport et à la santé
+                5. Identifiez une catégorie où vous aimeriez réduire le temps passé, et une autre où vous aimeriez en gagner, puis notez une action concrète pour rééquilibrer votre semaine
+
+                Une fois les vérifications faites, cliquez sur "Marquer comme terminé".
+                """, """
+                {"cells":{
+                  "A1":{"raw":"SUIVI HEBDOMADAIRE DU TEMPS","bold":true},
+                  "A3":{"raw":"Catégorie","bold":true},
+                  "B3":{"raw":"Heures / jour (moyenne)","bold":true},
+                  "C3":{"raw":"Heures / semaine","bold":true},
+                  "D3":{"raw":"% du temps total","bold":true},
+                  "A4":{"raw":"Sommeil"},
+                  "B4":{"raw":"7","format":"number"},
+                  "C4":{"raw":"=B4*7","format":"number"},
+                  "D4":{"raw":"=C4/168","format":"percent"},
+                  "A5":{"raw":"Travail / Étude"},
+                  "B5":{"raw":"8","format":"number"},
+                  "C5":{"raw":"=B5*7","format":"number"},
+                  "D5":{"raw":"=C5/168","format":"percent"},
+                  "A6":{"raw":"Trajets"},
+                  "B6":{"raw":"1.5","format":"number"},
+                  "C6":{"raw":"=B6*7","format":"number"},
+                  "D6":{"raw":"=C6/168","format":"percent"},
+                  "A7":{"raw":"Repas"},
+                  "B7":{"raw":"1.5","format":"number"},
+                  "C7":{"raw":"=B7*7","format":"number"},
+                  "D7":{"raw":"=C7/168","format":"percent"},
+                  "A8":{"raw":"Famille & Relations"},
+                  "B8":{"raw":"1.5","format":"number"},
+                  "C8":{"raw":"=B8*7","format":"number"},
+                  "D8":{"raw":"=C8/168","format":"percent"},
+                  "A9":{"raw":"Sport & Santé"},
+                  "B9":{"raw":"0.5","format":"number"},
+                  "C9":{"raw":"=B9*7","format":"number"},
+                  "D9":{"raw":"=C9/168","format":"percent"},
+                  "A10":{"raw":"Loisirs & Écrans"},
+                  "B10":{"raw":"2","format":"number"},
+                  "C10":{"raw":"=B10*7","format":"number"},
+                  "D10":{"raw":"=C10/168","format":"percent"},
+                  "A11":{"raw":"Tâches administratives"},
+                  "B11":{"raw":"0.5","format":"number"},
+                  "C11":{"raw":"=B11*7","format":"number"},
+                  "D11":{"raw":"=C11/168","format":"percent"},
+                  "A12":{"raw":"Autre / imprévu"},
+                  "B12":{"raw":"1.5","format":"number"},
+                  "C12":{"raw":"=B12*7","format":"number"},
+                  "D12":{"raw":"=C12/168","format":"percent"},
+                  "A14":{"raw":"TOTAUX","bold":true},
+                  "B14":{"raw":"=SOMME(B4:B12)","bold":true,"format":"number"},
+                  "C14":{"raw":"=SOMME(C4:C12)","bold":true,"format":"number"},
+                  "D14":{"raw":"=SOMME(D4:D12)","bold":true,"format":"percent"}
+                }}
+                """),
+            new LessonSpec("Quiz : Gestion du temps et productivité", Lesson.LessonType.QUIZ, 15, """
+                Ce quiz porte sur l'ensemble du module "Gestion du Temps et Productivité". Il couvre :
+
+                - Les notions de chronotype, d'énergie et les principales fuites de temps du quotidien
+                - La matrice d'Eisenhower (urgent/important) et les quatre quadrants de priorisation
+                - Les lois du temps : Pareto (80/20), Parkinson, Illich et Laborit
+                - Les techniques de concentration : Pomodoro, time blocking, règle des deux minutes et traitement par lots
+                - Les cinq étapes de la méthode GTD (Collecter, Clarifier, Organiser, Réviser, S'engager) et leur application à un cas concret
+
+                Avant de commencer, assurez-vous de bien savoir :
+                - Classer une tâche dans le bon quadrant de la matrice d'Eisenhower
+                - Expliquer pourquoi la loi de Parkinson justifie de se fixer des délais plus courts
+                - Décrire le déroulement d'un cycle Pomodoro complet
+                - Citer les cinq étapes de la méthode GTD dans l'ordre
+
+                Conseil : relisez si besoin les leçons "La matrice d'Eisenhower et les lois de la priorisation" et "Étude de cas : réorganiser une semaine surchargée avec la méthode GTD" avant de répondre.
+
+                Bon courage !
+                """)
+        );
+    }
+
+    private List<LessonSpec> devPersoCours3Lessons() {
+        return List.of(
+            new LessonSpec("Les fondements de la confiance en soi : estime de soi, image de soi et affirmation de soi", Lesson.LessonType.VIDEO, 25, """
+                La confiance en soi est une compétence qui se construit et se renforce, elle n'est pas un trait de caractère figé attribué à la naissance. Cette première leçon distingue trois notions souvent confondues.
+
+                TROIS NOTIONS À DISTINGUER
+                - L'estime de soi : la valeur globale qu'une personne s'accorde à elle-même, indépendamment de ses résultats ("je vaux quelque chose, même quand j'échoue")
+                - La confiance en soi : la croyance en sa capacité à réussir une action précise ("je suis capable de mener ce projet à bien"), qui peut varier d'un domaine à l'autre
+                - L'affirmation de soi : la capacité à exprimer ses opinions, ses besoins et ses limites de façon claire et respectueuse, sans agressivité ni soumission
+
+                Une personne peut avoir une bonne confiance en soi dans son domaine professionnel mais manquer d'affirmation de soi dans sa vie personnelle, ou inversement : ce sont des compétences distinctes qui se travaillent séparément.
+
+                D'OÙ VIENT LE MANQUE DE CONFIANCE ?
+                - Les expériences d'échec ou de critique répétées, surtout durant l'enfance et l'adolescence
+                - La comparaison permanente avec les autres, amplifiée aujourd'hui par les réseaux sociaux
+                - Le dialogue intérieur négatif : la voix critique que chacun entretient avec lui-même
+
+                LE DIALOGUE INTÉRIEUR ET LES DISTORSIONS COGNITIVES
+                Certaines pensées automatiques faussent notre perception de nous-mêmes :
+                - La généralisation excessive : "j'ai raté cette présentation, je suis nul en tout"
+                - La pensée dichotomique (tout ou rien) : "si ce n'est pas parfait, c'est un échec total"
+                - La personnalisation : s'attribuer la responsabilité d'événements qui ne dépendent pas uniquement de soi
+
+                Apprendre à repérer ces distorsions est la première étape pour reconstruire un dialogue intérieur plus juste et plus bienveillant. Dans les prochaines leçons, nous découvrirons le modèle de l'intelligence émotionnelle, puis des techniques concrètes de communication assertive.
+                """),
+            new LessonSpec("Le modèle des quatre piliers de l'intelligence émotionnelle (Goleman)", Lesson.LessonType.PDF, 28, """
+                L'intelligence émotionnelle (IE) est la capacité à identifier, comprendre et gérer ses propres émotions ainsi que celles des autres. Selon le modèle popularisé par Daniel Goleman, elle repose sur quatre piliers complémentaires.
+
+                PILIER 1 : LA CONSCIENCE DE SOI
+                Capacité à reconnaître ses émotions au moment où elles surviennent et à comprendre leur origine.
+                - Comportements clés : nommer précisément ce que l'on ressent (colère, frustration, déception, fierté...), identifier les signaux physiques associés (tension dans les épaules, cœur qui s'accélère, mâchoire serrée)
+                - Pratique recommandée : tenir un court journal émotionnel quotidien pendant deux semaines
+
+                PILIER 2 : LA MAÎTRISE DE SOI
+                Capacité à réguler ses réactions émotionnelles plutôt que de les subir ou de les exprimer de façon impulsive.
+                - Comportements clés : marquer une pause avant de réagir sous le coup de l'émotion, utiliser la respiration pour redescendre en tension, choisir consciemment sa réponse plutôt que de réagir automatiquement
+                - Pratique recommandée : la technique du "STOP" (S'arrêter, Take a breath/respirer, Observer ce que l'on ressent, Poursuivre en ayant choisi sa réaction)
+
+                PILIER 3 : LA CONSCIENCE SOCIALE (EMPATHIE)
+                Capacité à percevoir et comprendre les émotions des autres.
+                - Comportements clés : observer le langage corporel et le ton de voix, écouter activement sans préparer sa réponse pendant que l'autre parle, poser des questions pour vérifier sa compréhension des émotions perçues
+
+                PILIER 4 : LA GESTION DES RELATIONS
+                Capacité à utiliser sa conscience émotionnelle pour construire des relations saines et gérer les désaccords.
+                - Comportements clés : communiquer ses besoins de façon assertive, donner un retour constructif, désamorcer un conflit naissant en reconnaissant l'émotion de l'autre avant de discuter du fond
+
+                POURQUOI CES QUATRE PILIERS SONT LIÉS
+                La conscience de soi est le point de départ indispensable : on ne peut pas maîtriser une émotion qu'on n'a pas identifiée, et on comprend mieux les émotions des autres quand on a appris à reconnaître les siennes. Ces quatre piliers se renforcent mutuellement avec la pratique régulière.
+
+                La prochaine leçon présente un outil concret pour s'appuyer sur ces piliers dans les situations de désaccord : la méthode DESC de communication assertive.
+                """),
+            new LessonSpec("La communication assertive : la méthode DESC pour s'affirmer sans agressivité", Lesson.LessonType.VIDEO, 30, """
+                Face à un désaccord ou une situation inconfortable, on observe généralement quatre styles de communication possibles.
+
+                LES QUATRE STYLES DE COMMUNICATION
+                - Le style passif : la personne n'exprime pas ses besoins par peur du conflit, au risque de l'accumulation de frustration
+                - Le style agressif : la personne impose son point de vue en attaquant ou en dévalorisant l'autre
+                - Le style manipulateur : la personne obtient ce qu'elle veut par des détours, la culpabilisation ou le sous-entendu
+                - Le style assertif : la personne exprime clairement ses besoins et ses opinions tout en respectant ceux de l'autre
+
+                L'assertivité est l'objectif à viser : elle permet de défendre ses intérêts sans écraser l'autre, et de préserver la relation tout en étant honnête.
+
+                LA MÉTHODE DESC
+                Cette méthode structurée en quatre étapes permet de préparer et formuler un message assertif, en particulier dans une situation délicate :
+                - D comme Décrire : décrire les faits de façon objective et factuelle, sans jugement ni interprétation
+                - E comme Exprimer : exprimer ce que l'on ressent face à ces faits, à la première personne ("je")
+                - S comme Spécifier : proposer clairement la solution ou le changement souhaité
+                - C comme Conséquences : indiquer les conséquences positives attendues si la solution est adoptée (et éventuellement les conséquences si rien ne change)
+
+                EXEMPLE DE DIALOGUE APPLIQUANT LA MÉTHODE DESC
+                Situation : un collègue interrompt systématiquement lors des réunions d'équipe.
+                - Décrire : "Lors de nos trois dernières réunions, j'ai remarqué que tu me coupais la parole avant que j'aie terminé mes phrases."
+                - Exprimer : "Cela me met mal à l'aise et j'ai l'impression que mes idées ne sont pas prises en compte."
+                - Spécifier : "J'aimerais que l'on puisse chacun terminer son idée avant que l'autre ne réponde."
+                - Conséquences : "Je pense que cela rendrait nos échanges plus efficaces et plus agréables pour toute l'équipe."
+
+                À ÉVITER LORS DE L'APPLICATION DE LA MÉTHODE
+                - Commencer par "tu" (accusateur) plutôt que par "je" (responsable de son propre ressenti)
+                - Mélanger plusieurs sujets de désaccord dans un seul message DESC
+                - Formuler la demande de façon vague plutôt que concrète et actionnable
+
+                La prochaine leçon applique cette méthode, combinée aux quatre piliers de l'intelligence émotionnelle, à une étude de cas de conflit professionnel complet.
+                """),
+            new LessonSpec("Étude de cas : gérer un conflit professionnel grâce à l'intelligence émotionnelle", Lesson.LessonType.PDF, 35, """
+                ÉTUDE DE CAS : LE CONFLIT ENTRE FATOU ET SON SUPÉRIEUR HIÉRARCHIQUE
+
+                Fatou, responsable administrative, a été critiquée publiquement par son supérieur lors d'une réunion d'équipe pour une erreur dans un rapport. Elle ressent une forte colère mêlée d'humiliation et hésite entre se taire (par crainte des conséquences) et répondre sur le même ton (par réaction impulsive).
+
+                APPLICATION DU PILIER 1 : CONSCIENCE DE SOI
+                Avant toute réaction, Fatou prend le temps d'identifier précisément ce qu'elle ressent : de la colère (le fait d'être critiquée devant l'équipe), de l'humiliation (l'impression d'être rabaissée publiquement) et de l'inquiétude (la peur que cela affecte sa réputation professionnelle). Nommer ces émotions précisément l'aide déjà à en réduire l'intensité.
+
+                APPLICATION DU PILIER 2 : MAÎTRISE DE SOI
+                Plutôt que de répondre immédiatement sous le coup de l'émotion, Fatou applique la technique du STOP : elle s'arrête, respire profondément, observe ses sensations physiques (mâchoire serrée, respiration courte), et décide consciemment de ne pas réagir en pleine réunion mais de demander un entretien individuel avec son supérieur le lendemain.
+
+                APPLICATION DU PILIER 3 : CONSCIENCE SOCIALE
+                Lors de la préparation de l'entretien, Fatou essaie de se mettre à la place de son supérieur : celui-ci était probablement lui-même sous pression suite à une remarque de la direction générale concernant ce même rapport. Cela ne justifie pas la façon dont il s'est exprimé, mais aide Fatou à aborder l'entretien sans hostilité excessive.
+
+                APPLICATION DU PILIER 4 ET DE LA MÉTHODE DESC
+                Lors de l'entretien, Fatou structure son message :
+                - Décrire : "Lors de la réunion de mardi, tu as commenté mon erreur sur le rapport devant toute l'équipe."
+                - Exprimer : "Je me suis sentie humiliée et cela a affecté ma motivation pour le reste de la journée."
+                - Spécifier : "À l'avenir, j'aimerais que les remarques sur mon travail me soient d'abord adressées en privé."
+                - Conséquences : "Je pense que cela me permettra de mieux recevoir tes retours et de continuer à progresser sereinement."
+
+                RÉSULTAT
+                Le supérieur reconnaît sa maladresse et accepte la demande de Fatou. La relation professionnelle, plutôt que de se dégrader, se renforce grâce à un échange assertif et respectueux mené une fois les émotions redescendues.
+
+                TRAVAIL À FAIRE : identifiez une situation de tension que vous avez vécue récemment, et rédigez, en appliquant les quatre piliers et la méthode DESC, le message assertif que vous auriez pu formuler.
+                """),
+            new LessonSpec("Grille d'auto-évaluation de la confiance en soi et de l'intelligence émotionnelle (exercice Excel)", Lesson.LessonType.EXCEL_EXERCISE, 22, """
+                Cet exercice vous propose d'évaluer objectivement votre niveau actuel de confiance en soi et d'intelligence émotionnelle à l'aide d'une grille chiffrée.
+
+                Le tableur contient huit affirmations réparties en deux catégories (Confiance en soi et Intelligence émotionnelle), chacune notée de 0 à 10 selon votre ressenti actuel (0 = pas du tout d'accord, 10 = tout à fait d'accord). Un score global sur 80 est calculé automatiquement, ainsi qu'un pourcentage.
+
+                Votre mission :
+                1. Ajustez chaque note de la colonne B selon votre auto-évaluation sincère pour les huit critères proposés
+                2. Vérifiez le score global en B14 (formule =SOMME(B4:B12), qui totalise les huit notes en ignorant les lignes de titre)
+                3. Observez le pourcentage global en B15 (=B14/80) : un score supérieur à 70 % indique une bonne assise générale, un score entre 40 % et 70 % indique des marges de progression normales, un score inférieur à 40 % suggère de prioriser ce travail personnel
+                4. Comparez votre sous-total "Confiance en soi" (lignes 4 à 7) et votre sous-total "Intelligence émotionnelle" (lignes 9 à 12) pour identifier lequel des deux axes mérite le plus d'attention
+                5. Choisissez le critère avec la note la plus basse et notez une action concrète pour le renforcer dans les 30 prochains jours (par exemple : pratiquer la méthode DESC lors du prochain désaccord, ou tenir un journal émotionnel quotidien)
+
+                Une fois votre grille complétée et votre plan d'action noté, cliquez sur "Marquer comme terminé".
+                """, """
+                {"cells":{
+                  "A1":{"raw":"GRILLE D'AUTO-ÉVALUATION - CONFIANCE EN SOI & INTELLIGENCE ÉMOTIONNELLE","bold":true},
+                  "A3":{"raw":"CONFIANCE EN SOI","bold":true},
+                  "B3":{"raw":"Note (/10)","bold":true},
+                  "A4":{"raw":"Image de soi (je reconnais mes qualités et compétences)"},
+                  "B4":{"raw":"6","format":"number"},
+                  "A5":{"raw":"Affirmation de soi (j'exprime mes besoins et opinions)"},
+                  "B5":{"raw":"5","format":"number"},
+                  "A6":{"raw":"Acceptation de l'échec et résilience"},
+                  "B6":{"raw":"7","format":"number"},
+                  "A7":{"raw":"Prise de décision et autonomie"},
+                  "B7":{"raw":"6","format":"number"},
+                  "A8":{"raw":"INTELLIGENCE ÉMOTIONNELLE","bold":true},
+                  "A9":{"raw":"Conscience de soi (j'identifie mes émotions)"},
+                  "B9":{"raw":"7","format":"number"},
+                  "A10":{"raw":"Maîtrise de soi (je régule mes réactions)"},
+                  "B10":{"raw":"5","format":"number"},
+                  "A11":{"raw":"Empathie (je comprends les émotions des autres)"},
+                  "B11":{"raw":"8","format":"number"},
+                  "A12":{"raw":"Gestion des relations (je communique, je gère les conflits)"},
+                  "B12":{"raw":"6","format":"number"},
+                  "A14":{"raw":"SCORE GLOBAL (/80)","bold":true},
+                  "B14":{"raw":"=SOMME(B4:B12)","bold":true,"format":"number"},
+                  "A15":{"raw":"SCORE GLOBAL (%)","bold":true},
+                  "B15":{"raw":"=B14/80","bold":true,"format":"percent"}
+                }}
+                """),
+            new LessonSpec("Quiz : Confiance en soi et intelligence émotionnelle", Lesson.LessonType.QUIZ, 15, """
+                Ce quiz récapitule les notions essentielles du module "Confiance en Soi et Intelligence Émotionnelle" :
+
+                - La distinction entre estime de soi, confiance en soi et affirmation de soi
+                - Les distorsions cognitives les plus courantes dans le dialogue intérieur (généralisation excessive, pensée dichotomique, personnalisation)
+                - Les quatre piliers de l'intelligence émotionnelle selon Goleman : conscience de soi, maîtrise de soi, conscience sociale et gestion des relations
+                - Les quatre styles de communication (passif, agressif, manipulateur, assertif) et la méthode DESC pour s'affirmer avec respect
+                - L'application combinée de ces outils à un cas concret de résolution de conflit professionnel
+
+                Avant de répondre, vérifiez que vous savez :
+                - Nommer les quatre lettres de la méthode DESC et ce que chacune signifie
+                - Distinguer un message assertif d'un message agressif ou passif
+                - Associer chaque pilier de l'intelligence émotionnelle à un comportement concret
+
+                Conseil : relisez si besoin les leçons "Le modèle des quatre piliers de l'intelligence émotionnelle (Goleman)", "La communication assertive : la méthode DESC pour s'affirmer sans agressivité" et l'étude de cas de Fatou avant de vous tester.
 
                 Bon courage !
                 """)

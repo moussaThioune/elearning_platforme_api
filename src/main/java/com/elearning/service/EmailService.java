@@ -1,5 +1,6 @@
 package com.elearning.service;
 
+import com.elearning.entity.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,7 +25,7 @@ public class EmailService {
     private String mailFrom;
 
     public void sendVerificationEmail(String to, String firstName, String token) {
-        String verifyUrl = frontendUrl + "/auth/verify-email?token=" + token;
+        String verifyUrl = frontendUrl + "/auth/verify-email?token=" + token + "&email=" + java.net.URLEncoder.encode(to, java.nio.charset.StandardCharsets.UTF_8);
         String subject = "Vérification de votre compte ELearning";
         String content = buildVerificationEmailContent(firstName, verifyUrl);
         sendEmail(to, subject, content);
@@ -52,6 +53,84 @@ public class EmailService {
         sendEmail(to, subject, content);
     }
 
+    @Value("${app.frontend.url}")
+    private String frontendUrlForAdmin;
+
+    public void sendPaymentReceivedToAdmin(String adminEmail, User student) {
+        String adminUrl = frontendUrlForAdmin + "/admin/registrations";
+        String method = "WAVE".equals(student.getPaymentMethod()) ? "Wave" : "Orange Money";
+        String content = "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto'>" +
+            "<div style='background:linear-gradient(135deg,#f59e0b,#d97706);padding:30px;text-align:center'>" +
+            "<h1 style='color:white;margin:0'>🔔 Nouvelle inscription à valider</h1></div>" +
+            "<div style='padding:30px;background:#f9f9f9'>" +
+            "<p>Un étudiant a soumis son paiement et attend la validation de son compte.</p>" +
+            "<table style='width:100%;border-collapse:collapse;margin:16px 0'>" +
+            "<tr><td style='padding:8px;font-weight:bold;color:#555'>Nom</td><td style='padding:8px'>" + student.getFirstName() + " " + student.getLastName() + "</td></tr>" +
+            "<tr style='background:#f0f0f0'><td style='padding:8px;font-weight:bold;color:#555'>Email</td><td style='padding:8px'>" + student.getEmail() + "</td></tr>" +
+            "<tr><td style='padding:8px;font-weight:bold;color:#555'>Filière</td><td style='padding:8px'>" + (student.getSpecialization() != null ? student.getSpecialization() : "—") + "</td></tr>" +
+            "<tr style='background:#f0f0f0'><td style='padding:8px;font-weight:bold;color:#555'>Méthode de paiement</td><td style='padding:8px'>" + method + "</td></tr>" +
+            "<tr><td style='padding:8px;font-weight:bold;color:#555'>Téléphone</td><td style='padding:8px'>" + student.getPaymentPhone() + "</td></tr>" +
+            "<tr style='background:#f0f0f0'><td style='padding:8px;font-weight:bold;color:#555'>Référence transaction</td><td style='padding:8px;font-weight:bold;color:#d97706'>" + student.getPaymentReference() + "</td></tr>" +
+            "</table>" +
+            "<div style='text-align:center;margin:24px 0'>" +
+            "<a href='" + adminUrl + "' style='background:#0f3460;color:white;padding:14px 28px;text-decoration:none;border-radius:8px;font-size:15px'>Accéder aux validations</a></div>" +
+            "</div></div>";
+        sendEmail(adminEmail, "🔔 Nouvelle inscription en attente — " + student.getFirstName() + " " + student.getLastName(), content);
+    }
+
+    public void sendFullscreenExclusionAlert(String professorEmail, String professorName, String studentName,
+                                              String studentEmail, String title, int violationCount, String type) {
+        String label = "QCM".equals(type) ? "QCM" : "examen";
+        String content = "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto'>" +
+            "<div style='background:linear-gradient(135deg,#ef4444,#dc2626);padding:30px;text-align:center'>" +
+            "<h1 style='color:white;margin:0'>🚫 Étudiant exclu pour violations anti-triche</h1></div>" +
+            "<div style='padding:30px;background:#f9f9f9'>" +
+            "<p>Bonjour " + professorName + ",</p>" +
+            "<p>Un(e) étudiant(e) a quitté le mode plein écran à " + violationCount + " reprises pendant " +
+            (label.equals("QCM") ? "le QCM" : "l'examen") + " ci-dessous et a été automatiquement exclu(e).</p>" +
+            "<table style='width:100%;border-collapse:collapse;margin:16px 0'>" +
+            "<tr><td style='padding:8px;font-weight:bold;color:#555'>Étudiant</td><td style='padding:8px'>" + studentName + "</td></tr>" +
+            "<tr style='background:#f0f0f0'><td style='padding:8px;font-weight:bold;color:#555'>Email</td><td style='padding:8px'>" + studentEmail + "</td></tr>" +
+            "<tr><td style='padding:8px;font-weight:bold;color:#555'>" + (label.equals("QCM") ? "QCM" : "Examen") + "</td><td style='padding:8px'>" + title + "</td></tr>" +
+            "<tr style='background:#f0f0f0'><td style='padding:8px;font-weight:bold;color:#555'>Nombre de sorties du plein écran</td><td style='padding:8px;font-weight:bold;color:#dc2626'>" + violationCount + "</td></tr>" +
+            "</table>" +
+            "<p style='color:#6b7280;font-size:13px'>Ses réponses ont été soumises automatiquement dans leur état au moment de l'exclusion. " +
+            "L'étudiant(e) ne pourra pas se reconnecter à la plateforme ni consulter son résultat avant la fin du temps estimé de cette épreuve.</p>" +
+            "</div></div>";
+        sendEmail(professorEmail, "🚫 Exclusion anti-triche — " + studentName + " (" + title + ")", content);
+    }
+
+    public void sendRegistrationApproved(String to, String firstName) {
+        String loginUrl = frontendUrlForAdmin + "/auth/login";
+        String resetUrl = frontendUrlForAdmin + "/auth/forgot-password";
+        String content = "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto'>" +
+            "<div style='background:linear-gradient(135deg,#10b981,#059669);padding:30px;text-align:center'>" +
+            "<h1 style='color:white;margin:0'>✅ Compte activé !</h1></div>" +
+            "<div style='padding:30px;background:#f9f9f9'>" +
+            "<h2>Félicitations, " + firstName + " !</h2>" +
+            "<p>Votre paiement a été vérifié et votre compte est maintenant <strong>actif</strong>. Vous pouvez accéder à la plateforme dès maintenant.</p>" +
+            "<div style='text-align:center;margin:24px 0'>" +
+            "<a href='" + loginUrl + "' style='background:#10b981;color:white;padding:14px 28px;text-decoration:none;border-radius:8px;font-size:15px'>Se connecter à la plateforme</a></div>" +
+            "<hr style='border:none;border-top:1px solid #e5e7eb;margin:24px 0'>" +
+            "<p style='color:#6b7280;font-size:13px'>Vous souhaitez changer votre mot de passe ? " +
+            "<a href='" + resetUrl + "' style='color:#10b981'>Réinitialiser mon mot de passe</a></p>" +
+            "</div></div>";
+        sendEmail(to, "✅ Votre compte ELearning est activé — Bienvenue " + firstName + " !", content);
+    }
+
+    public void sendRegistrationRejected(String to, String firstName, String reason) {
+        String content = "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto'>" +
+            "<div style='background:linear-gradient(135deg,#ef4444,#dc2626);padding:30px;text-align:center'>" +
+            "<h1 style='color:white;margin:0'>❌ Demande d'inscription refusée</h1></div>" +
+            "<div style='padding:30px;background:#f9f9f9'>" +
+            "<h2>Bonjour " + firstName + ",</h2>" +
+            "<p>Nous avons examiné votre demande d'inscription mais nous ne pouvons pas la valider pour le moment.</p>" +
+            (reason != null && !reason.isBlank() ? "<p><strong>Motif :</strong> " + reason + "</p>" : "") +
+            "<p>Veuillez contacter l'administration pour plus d'informations.</p>" +
+            "</div></div>";
+        sendEmail(to, "❌ Votre demande d'inscription ELearning", content);
+    }
+
     private void sendEmail(String to, String subject, String htmlContent) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
@@ -72,11 +151,23 @@ public class EmailService {
             "<h1 style='color: white; margin: 0;'>🎓 ELearning Platform</h1></div>" +
             "<div style='padding: 30px; background: #f9f9f9;'>" +
             "<h2>Bonjour " + firstName + " !</h2>" +
-            "<p>Merci de vous être inscrit. Cliquez sur le bouton ci-dessous pour vérifier votre email :</p>" +
+            "<p>Merci de vous être inscrit sur notre plateforme. Voici les étapes pour finaliser votre inscription :</p>" +
+            "<div style='background:#fff;border-radius:10px;padding:20px;margin:20px 0;border:1px solid #e5e7eb'>" +
+            "<div style='display:flex;align-items:center;margin-bottom:12px'>" +
+            "<span style='background:#667eea;color:white;border-radius:50%;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-weight:bold;margin-right:12px;flex-shrink:0'>1</span>" +
+            "<span><strong>Vérifiez votre email</strong> — cliquez sur le bouton ci-dessous</span></div>" +
+            "<div style='display:flex;align-items:center;margin-bottom:12px'>" +
+            "<span style='background:#f59e0b;color:white;border-radius:50%;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-weight:bold;margin-right:12px;flex-shrink:0'>2</span>" +
+            "<span><strong>Procédez au paiement</strong> — via Wave ou Orange Money (vous serez redirigé automatiquement)</span></div>" +
+            "<div style='display:flex;align-items:center'>" +
+            "<span style='background:#10b981;color:white;border-radius:50%;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-weight:bold;margin-right:12px;flex-shrink:0'>3</span>" +
+            "<span><strong>Activation du compte</strong> — l'administration valide votre paiement et active votre accès</span></div>" +
+            "</div>" +
             "<div style='text-align: center; margin: 30px 0;'>" +
             "<a href='" + url + "' style='background: #667eea; color: white; padding: 15px 30px; " +
-            "text-decoration: none; border-radius: 8px; font-size: 16px;'>Vérifier mon email</a></div>" +
-            "<p style='color: #666;'>Ce lien expire dans 24 heures.</p></div></div>";
+            "text-decoration: none; border-radius: 8px; font-size: 16px;'>✅ Vérifier mon email</a></div>" +
+            "<p style='color: #666; font-size:13px;'>Ce lien expire dans <strong>24 heures</strong>. Si vous n'avez pas créé ce compte, ignorez cet email.</p>" +
+            "</div></div>";
     }
 
     private String buildResetEmailContent(String firstName, String url) {

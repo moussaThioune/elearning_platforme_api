@@ -43,6 +43,7 @@ public class ExamService {
         Exam exam = Exam.builder()
             .title(request.getTitle())
             .description(request.getDescription())
+            .estimatedDurationMinutes(request.getEstimatedDurationMinutes() != null ? request.getEstimatedDurationMinutes() : 60)
             .professor(professor)
             .status(ExamStatus.DRAFT)
             .build();
@@ -155,6 +156,45 @@ public class ExamService {
         examRepository.delete(exam);
     }
 
+    @Transactional
+    public ExamResponse addStudentsToExam(Long examId, org.springframework.web.multipart.MultipartFile file,
+                                          String professorEmail) throws java.io.IOException {
+        Exam exam = getExamForProfessor(examId, professorEmail);
+        List<StudentListParserService.StudentInfo> parsed = parserService.parseFile(file);
+
+        // Emails déjà présents pour éviter les doublons
+        java.util.Set<String> existing = exam.getStudents().stream()
+            .map(ExamStudent::getStudentEmail)
+            .collect(java.util.stream.Collectors.toSet());
+
+        boolean isPublished = exam.getStatus() == ExamStatus.PUBLISHED;
+        List<ExamStudent> added = new ArrayList<>();
+
+        for (StudentListParserService.StudentInfo info : parsed) {
+            if (existing.contains(info.email())) continue;
+            ExamStudent s = ExamStudent.builder()
+                .exam(exam)
+                .studentName(info.name())
+                .studentEmail(info.email())
+                .accessToken(UUID.randomUUID().toString())
+                .status(StudentExamStatus.INVITED)
+                .invitedAt(isPublished ? LocalDateTime.now() : null)
+                .build();
+            exam.getStudents().add(s);
+            added.add(s);
+        }
+
+        Exam saved = examRepository.save(exam);
+
+        // Si l'examen est déjà publié, on envoie les invitations aux nouveaux étudiants
+        if (isPublished) {
+            added.forEach(s -> emailService.sendExamInvitation(
+                s.getStudentEmail(), s.getStudentName(), exam.getTitle(), s.getAccessToken()));
+        }
+
+        return toExamResponse(saved);
+    }
+
     private Exam getExamForProfessor(Long examId, String professorEmail) {
         Exam exam = examRepository.findById(examId)
             .orElseThrow(() -> new RuntimeException("Examen introuvable"));
@@ -186,6 +226,7 @@ public class ExamService {
             .title(exam.getTitle())
             .description(exam.getDescription())
             .professorName(exam.getProfessor().getFirstName() + " " + exam.getProfessor().getLastName())
+            .estimatedDurationMinutes(exam.getEstimatedDurationMinutes())
             .status(exam.getStatus().name())
             .questionCount(exam.getQuestions().size())
             .studentCount(exam.getStudents().size())

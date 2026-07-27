@@ -26,6 +26,17 @@ public class User {
     private LocalDateTime verificationTokenExpiry;
     private String resetPasswordToken;
     private LocalDateTime resetPasswordTokenExpiry;
+
+    // Blocage temporaire de connexion (ex: exclusion pour violations anti-triche lors d'un examen/QCM)
+    private LocalDateTime blockedUntil;
+
+    // Inscription avec paiement : EMAIL_PENDING → PAYMENT_PENDING → PAYMENT_SUBMITTED → APPROVED / REJECTED
+    @Column(nullable = false, columnDefinition = "VARCHAR(50) DEFAULT 'APPROVED'") @Builder.Default
+    private String registrationStatus = "EMAIL_PENDING";
+    private String paymentMethod;   // WAVE | ORANGE_MONEY
+    private String paymentPhone;
+    private String paymentReference;
+    private LocalDateTime paymentSubmittedAt;
     @CreationTimestamp private LocalDateTime createdAt;
     @UpdateTimestamp private LocalDateTime updatedAt;
 

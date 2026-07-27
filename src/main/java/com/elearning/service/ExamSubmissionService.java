@@ -1,6 +1,7 @@
 package com.elearning.service;
 
 import com.elearning.dto.request.ExamSubmitRequest;
+import com.elearning.dto.request.FullscreenViolationRequest;
 import com.elearning.dto.response.ExamTakeResponse;
 import com.elearning.dto.response.ExamQuestionResponse;
 import com.elearning.dto.response.StudentExamResponse;
@@ -26,9 +27,28 @@ public class ExamSubmissionService {
     private final ExamStudentRepository examStudentRepository;
     private final ExamSubmissionRepository submissionRepository;
     private final ExamAnswerRepository answerRepository;
+    private final FullscreenViolationRepository fullscreenViolationRepository;
+    private final UserRepository userRepository;
+    private final EmailService emailService;
 
     @Value("${app.exam.grading-delay-minutes:60}")
     private long gradingDelayMinutes;
+
+    // Temps estimé par défaut si l'examen n'en précise pas (ne devrait pas arriver, valeur par défaut posée à la création)
+    private static final int DEFAULT_ESTIMATED_DURATION_MINUTES = 60;
+
+    private LocalDateTime computeUnlockAt(ExamStudent student) {
+        int duration = student.getExam().getEstimatedDurationMinutes() != null
+            ? student.getExam().getEstimatedDurationMinutes() : DEFAULT_ESTIMATED_DURATION_MINUTES;
+        LocalDateTime reference = student.getStartedAt() != null ? student.getStartedAt()
+            : (student.getExcludedAt() != null ? student.getExcludedAt() : LocalDateTime.now());
+        return reference.plusMinutes(duration);
+    }
+
+    private boolean isStillLocked(ExamStudent student) {
+        return Boolean.TRUE.equals(student.getExcludedForViolations())
+            && computeUnlockAt(student).isAfter(LocalDateTime.now());
+    }
 
     public List<StudentExamResponse> getMyExams(String studentEmail) {
         return examStudentRepository.findByStudentEmailOrderByExam_CreatedAtDesc(studentEmail)
@@ -37,17 +57,20 @@ public class ExamSubmissionService {
             .map(student -> {
                 Exam exam = student.getExam();
                 ExamSubmission sub = student.getSubmission();
+                boolean locked = isStillLocked(student);
+                String studentStatus = locked && student.getStatus() == StudentExamStatus.GRADED
+                    ? StudentExamStatus.SUBMITTED.name() : student.getStatus().name();
                 return StudentExamResponse.builder()
                     .examId(exam.getId())
                     .examTitle(exam.getTitle())
                     .examDescription(exam.getDescription())
                     .professorName(exam.getProfessor().getFirstName() + " " + exam.getProfessor().getLastName())
                     .examStatus(exam.getStatus().name())
-                    .studentStatus(student.getStatus().name())
+                    .studentStatus(studentStatus)
                     .accessToken(student.getAccessToken())
-                    .totalScore(sub != null ? sub.getTotalScore() : null)
-                    .maxScore(sub != null ? sub.getMaxScore() : null)
-                    .percentage(sub != null && sub.getMaxScore() != null && sub.getMaxScore() > 0
+                    .totalScore(locked || sub == null ? null : sub.getTotalScore())
+                    .maxScore(locked || sub == null ? null : sub.getMaxScore())
+                    .percentage(!locked && sub != null && sub.getMaxScore() != null && sub.getMaxScore() > 0
                         ? Math.round(sub.getTotalScore() / sub.getMaxScore() * 10000.0) / 100.0 : null)
                     .createdAt(exam.getCreatedAt())
                     .build();
@@ -73,6 +96,8 @@ public class ExamSubmissionService {
                 .build())
             .toList();
 
+        boolean locked = isStillLocked(student);
+
         return ExamTakeResponse.builder()
             .examId(exam.getId())
             .examTitle(exam.getTitle())
@@ -82,6 +107,8 @@ public class ExamSubmissionService {
             .status(student.getStatus().name())
             .questions(questions)
             .gradingDelayMinutes(gradingDelayMinutes)
+            .resultsLocked(locked)
+            .resultsAvailableAt(locked ? computeUnlockAt(student) : null)
             .build();
     }
 
@@ -95,6 +122,21 @@ public class ExamSubmissionService {
         }
 
         student.setStatus(StudentExamStatus.STARTED);
+        if (student.getStartedAt() == null) {
+            student.setStartedAt(LocalDateTime.now());
+        }
+
+        // Créer une submission si elle n'existe pas encore
+        if (student.getSubmission() == null) {
+            ExamSubmission submission = ExamSubmission.builder()
+                .examStudent(student)
+                .submittedAt(LocalDateTime.now())
+                .isGraded(false)
+                .build();
+            submissionRepository.save(submission);
+            student.setSubmission(submission);
+        }
+
         examStudentRepository.save(student);
 
         return getExamByToken(token);
@@ -142,5 +184,52 @@ public class ExamSubmissionService {
         examStudentRepository.save(student);
 
         log.info("Examen soumis par {} à {}", student.getStudentEmail(), submission.getSubmittedAt());
+    }
+
+    @Transactional
+    public void recordFullscreenViolation(String token, FullscreenViolationRequest request) {
+        ExamStudent student = examStudentRepository.findByAccessToken(token)
+            .orElseThrow(() -> new RuntimeException("Token d'accès invalide"));
+
+        ExamSubmission submission = student.getSubmission();
+        if (submission == null) {
+            log.warn("Tentative d'enregistrement de violation sans submission pour le token: {}", token);
+            return;
+        }
+
+        FullscreenViolation violation = FullscreenViolation.builder()
+            .submission(submission)
+            .violationNumber(request.getViolationNumber())
+            .details(request.getDetails())
+            .build();
+
+        fullscreenViolationRepository.save(violation);
+        log.info("Violation fullscreen enregistrée: {} pour l'étudiant {}",
+            request.getViolationNumber(), student.getStudentEmail());
+
+        // À la 3ème violation, l'étudiant est exclu. La soumission réelle des réponses
+        // (avec le statut SUBMITTED) est déclenchée par le frontend via /submit, afin
+        // que les réponses en cours soient bien enregistrées.
+        if (request.getViolationNumber() >= 3 && Boolean.TRUE.equals(request.getShouldTerminate())) {
+            student.setExcludedForViolations(true);
+            student.setExcludedAt(LocalDateTime.now());
+            examStudentRepository.save(student);
+
+            LocalDateTime unlockAt = computeUnlockAt(student);
+            userRepository.findByEmail(student.getStudentEmail()).ifPresent(user -> {
+                user.setBlockedUntil(unlockAt);
+                userRepository.save(user);
+            });
+
+            Exam exam = student.getExam();
+            emailService.sendFullscreenExclusionAlert(
+                exam.getProfessor().getEmail(),
+                exam.getProfessor().getFirstName() + " " + exam.getProfessor().getLastName(),
+                student.getStudentName(), student.getStudentEmail(),
+                exam.getTitle(), request.getViolationNumber(), "EXAM"
+            );
+
+            log.info("Étudiant exclu suite à violation fullscreen pour {} (examen: {})", student.getStudentEmail(), exam.getTitle());
+        }
     }
 }

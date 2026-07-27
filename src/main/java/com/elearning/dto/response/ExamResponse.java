@@ -12,6 +12,7 @@ public class ExamResponse {
     private String title;
     private String description;
     private String professorName;
+    private Integer estimatedDurationMinutes;
     private String status;
     private int questionCount;
     private int studentCount;

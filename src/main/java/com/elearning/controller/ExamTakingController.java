@@ -1,6 +1,7 @@
 package com.elearning.controller;
 
 import com.elearning.dto.request.ExamSubmitRequest;
+import com.elearning.dto.request.FullscreenViolationRequest;
 import com.elearning.dto.response.ApiResponse;
 import com.elearning.dto.response.ExamTakeResponse;
 import com.elearning.service.ExamSubmissionService;
@@ -42,5 +43,13 @@ public class ExamTakingController {
             : gradingDelayMinutes + " minute(s)";
         return ResponseEntity.ok(ApiResponse.success(
             "Examen soumis avec succès. Vos résultats vous seront envoyés par email dans " + delay + ".", null));
+    }
+
+    @PostMapping("/access/{token}/fullscreen-violation")
+    public ResponseEntity<ApiResponse<Void>> recordFullscreenViolation(
+            @PathVariable String token,
+            @RequestBody @Valid FullscreenViolationRequest request) {
+        submissionService.recordFullscreenViolation(token, request);
+        return ResponseEntity.ok(ApiResponse.success("Violation enregistrée", null));
     }
 }

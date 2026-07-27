@@ -22,8 +22,11 @@ public class VirtualClassResponse {
     private String recordingUrl;
     private String status;
     private String teacherName;
+    private Long teacherId;
     private String courseTitle;
     private LocalDateTime createdAt;
+    private String thumbnailData;
+    private boolean hasRecording;
 
     public static VirtualClassResponse fromEntity(VirtualClass vc) {
         return VirtualClassResponse.builder()
@@ -36,8 +39,11 @@ public class VirtualClassResponse {
             .recordingUrl(vc.getRecordingUrl())
             .status(vc.getStatus())
             .teacherName(vc.getTeacher() != null ? vc.getTeacher().getFirstName() + " " + vc.getTeacher().getLastName() : null)
+            .teacherId(vc.getTeacher() != null ? vc.getTeacher().getId() : null)
             .courseTitle(vc.getCourse() != null ? vc.getCourse().getTitle() : null)
             .createdAt(vc.getCreatedAt())
+            .thumbnailData(vc.getThumbnailData())
+            .hasRecording(vc.getRecordingData() != null && !vc.getRecordingData().isEmpty())
             .build();
     }
 }

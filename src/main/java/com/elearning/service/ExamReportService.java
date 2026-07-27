@@ -3,6 +3,7 @@ package com.elearning.service;
 import com.elearning.entity.*;
 import com.elearning.repository.ExamRepository;
 import com.elearning.repository.ExamSubmissionRepository;
+import com.elearning.repository.FullscreenViolationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
@@ -26,6 +27,7 @@ public class ExamReportService {
 
     private final ExamRepository examRepository;
     private final ExamSubmissionRepository submissionRepository;
+    private final FullscreenViolationRepository fullscreenViolationRepository;
 
     @Transactional(readOnly = true)
     public byte[] generateExcelReport(Long examId) throws IOException {
@@ -146,7 +148,7 @@ public class ExamReportService {
 
         int headerRowIndex = rowNum;
         Row headerRow = sheet.createRow(rowNum++);
-        String[] headers = {"Nom", "Email", "Note obtenue", "Note max", "Pourcentage", "Statut", "Appréciation générale (IA)"};
+        String[] headers = {"Nom", "Email", "Note obtenue", "Note max", "Pourcentage", "Statut", "Violations Fullscreen", "Appréciation générale (IA)"};
         for (int i = 0; i < headers.length; i++) {
             Cell cell = headerRow.createCell(i);
             cell.setCellValue(headers[i]);
@@ -182,7 +184,14 @@ public class ExamReportService {
                 statusCell.setCellValue(percentage >= PASS_THRESHOLD ? "Admis" : "Non admis");
                 statusCell.setCellStyle(percentage >= PASS_THRESHOLD ? styles.pass : styles.fail);
 
-                Cell reportCell = row.createCell(6);
+                // Violations fullscreen
+                List<FullscreenViolation> violations = fullscreenViolationRepository.findBySubmissionIdOrderByViolationTimeAsc(sub.getId());
+                Cell violationsCell = row.createCell(6);
+                String violationsText = violations.isEmpty() ? "Aucune" : violations.size() + " violation(s)";
+                violationsCell.setCellValue(violationsText);
+                violationsCell.setCellStyle(violations.size() >= 3 ? styles.fail : styles.data);
+
+                Cell reportCell = row.createCell(7);
                 reportCell.setCellValue(sub.getAiReport() != null ? sub.getAiReport() : "");
                 reportCell.setCellStyle(styles.wrap);
             } else if (sub != null) {
@@ -190,13 +199,21 @@ public class ExamReportService {
                 setNumericCell(row, 3, totalMaxScore, styles.score);
                 setTextCell(row, 4, "-", styles.data);
                 setTextCell(row, 5, "Soumis - correction en cours", styles.data);
-                setTextCell(row, 6, "", styles.data);
+                
+                List<FullscreenViolation> violations = fullscreenViolationRepository.findBySubmissionIdOrderByViolationTimeAsc(sub.getId());
+                Cell violationsCell = row.createCell(6);
+                String violationsText = violations.isEmpty() ? "Aucune" : violations.size() + " violation(s)";
+                violationsCell.setCellValue(violationsText);
+                violationsCell.setCellStyle(violations.size() >= 3 ? styles.fail : styles.data);
+
+                setTextCell(row, 7, "", styles.data);
             } else {
                 setTextCell(row, 2, "-", styles.data);
                 setNumericCell(row, 3, totalMaxScore, styles.score);
                 setTextCell(row, 4, "-", styles.data);
                 setTextCell(row, 5, translateStudentStatus(student.getStatus()), styles.data);
-                setTextCell(row, 6, "", styles.data);
+                setTextCell(row, 6, "N/A", styles.data);
+                setTextCell(row, 7, "", styles.data);
             }
         }
 
@@ -209,7 +226,8 @@ public class ExamReportService {
         sheet.setColumnWidth(3, 3500);
         sheet.setColumnWidth(4, 3500);
         sheet.setColumnWidth(5, 6000);
-        sheet.setColumnWidth(6, 18000);
+        sheet.setColumnWidth(6, 5500);
+        sheet.setColumnWidth(7, 18000);
     }
 
     // ------------------------------------------------------------------

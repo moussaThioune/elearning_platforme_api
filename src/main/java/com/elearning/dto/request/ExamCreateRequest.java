@@ -14,6 +14,12 @@ public class ExamCreateRequest {
     private String description;
 
     /**
+     * Durée estimée de l'examen en minutes (utilisée pour calculer quand un étudiant
+     * exclu pour violations anti-triche pourra se reconnecter et voir son résultat).
+     */
+    private Integer estimatedDurationMinutes;
+
+    /**
      * Questions saisies manuellement. Si vide, un sujet d'examen et un corrigé
      * doivent être fournis (examFile / correctionFile) pour extraction automatique par l'IA.
      */

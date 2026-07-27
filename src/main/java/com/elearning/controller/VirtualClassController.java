@@ -7,17 +7,19 @@ import com.elearning.entity.User;
 import com.elearning.repository.CourseRepository;
 import com.elearning.repository.VirtualClassRepository;
 import com.elearning.repository.UserRepository;
-import com.elearning.service.FileStorageService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
+import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -27,7 +29,6 @@ public class VirtualClassController {
     private final VirtualClassRepository virtualClassRepository;
     private final UserRepository userRepository;
     private final CourseRepository courseRepository;
-    private final FileStorageService fileStorageService;
 
     @GetMapping("/api/virtual-classes")
     @Transactional(readOnly = true)
@@ -39,7 +40,24 @@ public class VirtualClassController {
     @GetMapping("/api/virtual-classes/{id}")
     @Transactional(readOnly = true)
     public ResponseEntity<VirtualClassResponse> getById(@PathVariable Long id) {
-        return ResponseEntity.ok(VirtualClassResponse.fromEntity(virtualClassRepository.findById(id).orElseThrow()));
+        return ResponseEntity.ok(VirtualClassResponse.fromEntity(
+            virtualClassRepository.findById(id).orElseThrow()));
+    }
+
+    @GetMapping("/api/virtual-classes/{id}/recording")
+    @Transactional(readOnly = true)
+    public ResponseEntity<byte[]> getRecording(@PathVariable Long id) {
+        VirtualClass vc = virtualClassRepository.findById(id).orElseThrow();
+        if (vc.getRecordingData() == null || vc.getRecordingData().isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        byte[] videoBytes = Base64.getDecoder().decode(vc.getRecordingData());
+        String mimeType = vc.getRecordingMimeType() != null ? vc.getRecordingMimeType() : "video/webm";
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_TYPE, mimeType)
+            .header(HttpHeaders.CONTENT_DISPOSITION,
+                "inline; filename=\"" + (vc.getRecordingFilename() != null ? vc.getRecordingFilename() : "recording.webm") + "\"")
+            .body(videoBytes);
     }
 
     @PostMapping("/api/teacher/virtual-classes")
@@ -75,11 +93,58 @@ public class VirtualClassController {
     @Transactional
     public ResponseEntity<VirtualClassResponse> uploadRecording(
             @PathVariable Long id,
-            @RequestPart("file") MultipartFile file) throws IOException {
+            @RequestBody Map<String, String> body) {
         VirtualClass vc = virtualClassRepository.findById(id).orElseThrow();
-        String url = fileStorageService.store(file, "recordings");
-        vc.setRecordingUrl(url);
+        vc.setRecordingData(body.get("videoBase64"));
+        vc.setThumbnailData(body.get("thumbnailBase64"));
+        vc.setRecordingMimeType(body.getOrDefault("mimeType", "video/webm"));
+        vc.setRecordingFilename(body.getOrDefault("filename", "recording.webm"));
         vc.setStatus("COMPLETED");
         return ResponseEntity.ok(VirtualClassResponse.fromEntity(virtualClassRepository.save(vc)));
+    }
+
+    @DeleteMapping("/api/teacher/virtual-classes/{id}/recording")
+    @Transactional
+    public ResponseEntity<VirtualClassResponse> deleteRecording(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        VirtualClass vc = virtualClassRepository.findById(id).orElseThrow();
+        User user = userRepository.findByEmail(userDetails.getUsername()).orElseThrow();
+        boolean isOwner = vc.getTeacher() != null && vc.getTeacher().getId().equals(user.getId());
+        boolean isAdmin = userDetails.getAuthorities().stream()
+            .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        if (!isOwner && !isAdmin) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        vc.setRecordingData(null);
+        vc.setThumbnailData(null);
+        vc.setRecordingMimeType(null);
+        vc.setRecordingFilename(null);
+        vc.setStatus("COMPLETED");
+        return ResponseEntity.ok(VirtualClassResponse.fromEntity(virtualClassRepository.save(vc)));
+    }
+
+    @DeleteMapping("/api/teacher/virtual-classes/{id}")
+    @Transactional
+    public ResponseEntity<Void> deleteClass(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        VirtualClass vc = virtualClassRepository.findById(id).orElseThrow();
+        User user = userRepository.findByEmail(userDetails.getUsername()).orElseThrow();
+        boolean isOwner = vc.getTeacher() != null && vc.getTeacher().getId().equals(user.getId());
+        boolean isAdmin = userDetails.getAuthorities().stream()
+            .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        if (!isOwner && !isAdmin) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        virtualClassRepository.delete(vc);
+        return ResponseEntity.ok().build();
+    }
+
+    @DeleteMapping("/api/admin/virtual-classes/{id}")
+    @Transactional
+    public ResponseEntity<Void> adminDeleteClass(@PathVariable Long id) {
+        virtualClassRepository.deleteById(id);
+        return ResponseEntity.ok().build();
     }
 }

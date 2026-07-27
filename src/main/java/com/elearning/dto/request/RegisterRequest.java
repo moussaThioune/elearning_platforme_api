@@ -14,4 +14,7 @@ public class RegisterRequest {
     @NotBlank @Size(min = 8) private String password;
     private Role role = Role.ROLE_STUDENT;
     private String specialization;
+    @NotBlank private String paymentMethod;   // WAVE | ORANGE_MONEY
+    @NotBlank private String paymentPhone;
+    @NotBlank private String paymentReference;
 }

@@ -24,6 +24,10 @@ public class Exam {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    // Durée estimée de l'examen en minutes, utilisée pour calculer le déblocage
+    // d'un étudiant exclu pour violations anti-triche.
+    private Integer estimatedDurationMinutes;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "professor_id", nullable = false)
     private User professor;

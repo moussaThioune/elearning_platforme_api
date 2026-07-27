@@ -18,4 +18,5 @@ public class ExamSubmissionDetailResponse {
     private Double maxScore;
     private String aiReport;
     private List<ExamAnswerDetailResponse> answers;
+    private List<FullscreenViolationResponse> fullscreenViolations;
 }

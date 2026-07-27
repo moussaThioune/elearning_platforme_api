@@ -2,9 +2,11 @@ package com.elearning.service;
 
 import com.elearning.dto.response.ExamAnswerDetailResponse;
 import com.elearning.dto.response.ExamSubmissionDetailResponse;
+import com.elearning.dto.response.FullscreenViolationResponse;
 import com.elearning.entity.*;
 import com.elearning.repository.ExamStudentRepository;
 import com.elearning.repository.ExamSubmissionRepository;
+import com.elearning.repository.FullscreenViolationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
@@ -29,6 +31,7 @@ public class ExamScanSubmissionService {
 
     private final ExamStudentRepository examStudentRepository;
     private final ExamSubmissionRepository submissionRepository;
+    private final FullscreenViolationRepository fullscreenViolationRepository;
     private final FileStorageService fileStorageService;
     private final ExamScanGradingService scanGradingService;
     private final ExamGradingApplierService gradingApplierService;
@@ -130,6 +133,17 @@ public class ExamScanSubmissionService {
                 .build())
             .toList();
 
+        List<FullscreenViolationResponse> violations = fullscreenViolationRepository
+            .findBySubmissionIdOrderByViolationTimeAsc(submission.getId()).stream()
+            .map(v -> FullscreenViolationResponse.builder()
+                .id(v.getId())
+                .violationNumber(v.getViolationNumber())
+                .violationTime(v.getViolationTime())
+                .recoveredAt(v.getRecoveredAt())
+                .details(v.getDetails())
+                .build())
+            .toList();
+
         return ExamSubmissionDetailResponse.builder()
             .studentId(student.getId())
             .studentName(student.getStudentName())
@@ -141,6 +155,7 @@ public class ExamScanSubmissionService {
             .maxScore(submission.getMaxScore())
             .aiReport(submission.getAiReport())
             .answers(answers)
+            .fullscreenViolations(violations)
             .build();
     }
 }

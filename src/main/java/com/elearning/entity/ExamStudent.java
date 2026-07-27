@@ -37,6 +37,14 @@ public class ExamStudent {
 
     private LocalDateTime invitedAt;
 
+    private LocalDateTime startedAt;
+
+    // Exclusion pour violations répétées du mode plein écran (anti-triche)
+    @Builder.Default
+    private Boolean excludedForViolations = false;
+
+    private LocalDateTime excludedAt;
+
     @OneToOne(mappedBy = "examStudent", cascade = CascadeType.ALL, orphanRemoval = true)
     private ExamSubmission submission;
 }

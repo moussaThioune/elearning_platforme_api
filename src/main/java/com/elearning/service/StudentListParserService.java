@@ -32,9 +32,38 @@ public class StudentListParserService {
             return parsePdf(file);
         } else if (filename.endsWith(".docx") || filename.endsWith(".doc")) {
             return parseWord(file);
+        } else if (filename.endsWith(".csv") || filename.endsWith(".txt")) {
+            return parseCsv(file);
         } else {
-            throw new IllegalArgumentException("Format de fichier non supporté. Utilisez Excel, PDF ou Word.");
+            throw new IllegalArgumentException("Format non supporté. Utilisez Excel (.xlsx), PDF, Word (.docx) ou CSV.");
         }
+    }
+
+    private List<StudentInfo> parseCsv(MultipartFile file) throws IOException {
+        List<StudentInfo> students = new ArrayList<>();
+        String content = new String(file.getBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        String[] lines = content.split("\\r?\\n");
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].trim();
+            if (line.isEmpty()) continue;
+            // Ignorer en-tête si première ligne sans email valide
+            if (i == 0 && !EMAIL_PATTERN.matcher(line).find()) continue;
+            String[] parts = line.split(",", 2);
+            if (parts.length == 2) {
+                String name  = parts[0].trim().replaceAll("^\"|\"$", "");
+                String email = parts[1].trim().replaceAll("^\"|\"$", "").toLowerCase();
+                if (isValidStudent(name, email)) students.add(new StudentInfo(name, email));
+            } else {
+                // Ligne sans virgule : tenter extraction par regex (email + nom)
+                Matcher m = EMAIL_PATTERN.matcher(line);
+                if (m.find()) {
+                    String email = m.group().toLowerCase();
+                    String name  = line.substring(0, m.start()).trim().replaceAll("[,;]+$", "");
+                    if (!name.isEmpty()) students.add(new StudentInfo(name, email));
+                }
+            }
+        }
+        return students;
     }
 
     private List<StudentInfo> parseExcel(MultipartFile file) throws IOException {

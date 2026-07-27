@@ -54,4 +54,8 @@ public class ExamSubmission {
     @OneToMany(mappedBy = "submission", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<ExamAnswer> answers = new ArrayList<>();
+
+    @OneToMany(mappedBy = "submission", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<FullscreenViolation> fullscreenViolations = new ArrayList<>();
 }
